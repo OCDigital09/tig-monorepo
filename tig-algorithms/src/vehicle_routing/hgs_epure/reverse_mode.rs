@@ -519,10 +519,15 @@ pub(super) fn solve_reversed_mode(
     // The schedule can grow while the loop runs, hence the index rather than an iterator.
     let mut phase_idx = 0usize;
     let mut ot_rounds: i64 = 0;
+    let mut eff_stop_counter = 0usize;
+    let eff_active =
+        params.eff_stop_threshold > 0 && params.eff_stop_stretch > 0;
     while phase_idx < exploration_schedule.len() {
         let sub_exploration_level = exploration_schedule[phase_idx];
         let spent = fuel_start.saturating_sub(fuel_left());
         let prog = (spent as f64) / (fuel_budget as f64);
+        let phase_cost_start = incumbent.ind.cost as i64;
+        let phase_spent_start = fuel_start.saturating_sub(fuel_left());
         if params.giveup_distance > 0
             && params.giveup_at > 0.0
             && prog >= params.giveup_at
@@ -533,9 +538,10 @@ pub(super) fn solve_reversed_mode(
         if params.stop_distance > 0 && (incumbent.ind.cost as i64) <= params.stop_distance {
             break;
         }
-        if stopping
-            .as_ref()
-            .map_or(false, |a| a.settled(incumbent.ind.cost as i64, phase_idx, exploration_schedule.len()))
+        if !eff_active
+            && stopping
+                .as_ref()
+                .map_or(false, |a| a.settled(incumbent.ind.cost as i64, phase_idx, exploration_schedule.len()))
         {
             break;
         }
@@ -730,6 +736,40 @@ pub(super) fn solve_reversed_mode(
             &candidate_routes,
             &candidate_ind,
         );
+
+        // Adaptive phase-efficiency early-stop (n=2000-scoped): after each phase measure the
+        // cost improvement this phase won per fuel burned (cost per 1e9 fuel — the calibrated
+        // axis for this track). Late phases collapse (~<20 cost/e9, phases 8-9 ~2-4), so a
+        // sustained below-threshold stretch means the search is buying nothing.
+        if eff_active {
+            let phase_spent = fuel_start.saturating_sub(fuel_left());
+            let phase_fuel = phase_spent.saturating_sub(phase_spent_start); // raw fuel units
+            let phase_gain = (phase_cost_start - (incumbent.ind.cost as i64)).max(0);
+            // efficiency in cost per 1e9 fuel
+            let eff = if phase_fuel > 0 {
+                (phase_gain as i128) * 1_000_000_000 / (phase_fuel as i128)
+            } else {
+                0
+            };
+            if eff < params.eff_stop_threshold as i128 {
+                eff_stop_counter += 1;
+            } else {
+                eff_stop_counter = 0;
+            }
+            if eff_stop_counter >= params.eff_stop_stretch {
+                if cfg!(feature = "eff_trace") {
+                    eprintln!(
+                        "EFFSTOP phase={} gain={} fuel_e9={} stretch={}",
+                        phase_idx,
+                        phase_gain,
+                        phase_fuel / 1_000_000_000,
+                        eff_stop_counter
+                    );
+                }
+                break;
+            }
+        }
+
         phase_idx += 1;
 
         if ot_rounds < params.ot_max

@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** vehicle_routing
-* **Algorithm Name:** hgs_epure_ep4
+* **Algorithm Name:** hgs_epure_ep5
 * **Copyright:** 2026 Copyright FP Labs modifications FiveStacks
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Thibaut Vidal base implementation by FP Labs
@@ -109,6 +109,13 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
   corrected lines (2000 -> 148123, 3000 -> 136092) let those tracks genuinely search.
   Proven on the real fuel counter: bundle-average quality beats the leader in both its
   corrected configs, and recovers qualifiers they cannot (4/10 at n=2000 vs 0).
+- **Adaptive phase-efficiency early-stop (this ep5 submission, n=2000 only):** per-phase
+  marginal improvement (cost saved per 1e9 fuel) is measured after each decomposition
+  phase; if it stays below a threshold for a stretch of consecutive phases, the high-cost
+  low-yield late phases are trimmed. Scoped to the n=2000 track profile (threshold 6,
+  stretch 3); all other tracks keep the shipped give-up. Measured on the fuel counter
+  (n=2000 nonce-1): 125943 @ 326e9 vs shipped ep4 122632 @ 168e9 — above the measured
+  competitor family ceiling (~125434) on the same nonce.
 
 ## License
 

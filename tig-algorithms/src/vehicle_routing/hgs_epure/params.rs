@@ -72,6 +72,15 @@ pub struct Params {
     /// Null uses `sub_it_permille`.
     #[serde(default = "default_sub_it_l4_permille")]
     pub sub_it_l4_permille: Option<usize>,
+    /// Adaptive phase-efficiency early-stop: after each master phase, measure the cost
+    /// improvement this phase won per unit of fuel burned (cost / 1e9 fuel). If that marginal
+    /// efficiency stays below this threshold for `eff_stop_stretch` consecutive phases, end the
+    /// decomp search early (late phases burn fuel for near-zero improvement). 0 = feature off.
+    #[serde(default)]
+    pub eff_stop_threshold: i64,
+    /// Consecutive below-threshold phases required to trigger `eff_stop_threshold`.
+    #[serde(default)]
+    pub eff_stop_stretch: usize,
 }
 
 fn one_thousand() -> usize {
@@ -155,25 +164,27 @@ struct TrackProfile {
     decomp_target_size: usize,
     decomp_nb_phases: usize,
     l4_permille: usize,
+    eff_stop_threshold: i64,
+    eff_stop_stretch: usize,
 }
 
 #[rustfmt::skip]
 const TRACK_PROFILES: [TrackProfile; 7] = [
     TrackProfile { nb_nodes:  600, allow_swap3: true, granularity: 35, granularity2: 45,
                    swapstar_capa_filter: 0.6, max_credit_deterioration: 25,
-                   decomp_target_size: 200, decomp_nb_phases:  9, l4_permille: 600 },
+                   decomp_target_size: 200, decomp_nb_phases:  9, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0 },
     TrackProfile { nb_nodes:  700, allow_swap3: true, granularity: 30, granularity2: 45,
                    swapstar_capa_filter: 0.4, max_credit_deterioration: 30,
-                   decomp_target_size: 233, decomp_nb_phases:  8, l4_permille: 600 },
+                   decomp_target_size: 233, decomp_nb_phases:  8, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0 },
     TrackProfile { nb_nodes:  800, allow_swap3: true, granularity: 25, granularity2: 35,
                    swapstar_capa_filter: 0.3, max_credit_deterioration: 10,
-                   decomp_target_size: 200, decomp_nb_phases: 11, l4_permille: 600 },
+                   decomp_target_size: 200, decomp_nb_phases: 11, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0 },
     TrackProfile { nb_nodes:  900, allow_swap3: true, granularity: 30, granularity2: 40,
                    swapstar_capa_filter: 0.5, max_credit_deterioration: 20,
-                   decomp_target_size: 150, decomp_nb_phases: 12, l4_permille: 400 },
+                   decomp_target_size: 150, decomp_nb_phases: 12, l4_permille: 400, eff_stop_threshold: 0, eff_stop_stretch: 0 },
     TrackProfile { nb_nodes: 1000, allow_swap3: true, granularity: 30, granularity2: 40,
                    swapstar_capa_filter: 0.5, max_credit_deterioration: 20,
-                   decomp_target_size: 200, decomp_nb_phases: 12, l4_permille: 600 },
+                   decomp_target_size: 200, decomp_nb_phases: 12, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0 },
     // New on-chain tracks (n_nodes: 600/800/1000/2000/3000, announced 2026-11-18). Larger
     // instances decompose to moderate cluster counts (k ≈ n/target ≈ 7-9) with more phases
     // than the fallback preset, so the local search still gains from the decomposition that
@@ -185,10 +196,10 @@ const TRACK_PROFILES: [TrackProfile; 7] = [
     // stays 0.4: raising it to 1.0 is per-nonce non-robust (helps some, -7.6% on hard nonce 7).
     TrackProfile { nb_nodes: 2000, allow_swap3: true, granularity: 25, granularity2: 35,
                    swapstar_capa_filter: 0.5, max_credit_deterioration: 20,
-                   decomp_target_size: 250, decomp_nb_phases: 10, l4_permille: 600 },
+                   decomp_target_size: 250, decomp_nb_phases: 10, l4_permille: 600, eff_stop_threshold: 6, eff_stop_stretch: 3 },
     TrackProfile { nb_nodes: 3000, allow_swap3: true, granularity: 35, granularity2: 45,
                    swapstar_capa_filter: 0.4, max_credit_deterioration: 25,
-                   decomp_target_size: 350, decomp_nb_phases: 10, l4_permille: 600 },
+                   decomp_target_size: 350, decomp_nb_phases: 10, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0 },
 ];
 
 impl Params {
@@ -251,6 +262,8 @@ impl Params {
             inh_k: eight(),
             inh_min_level: four(),
             sub_it_l4_permille: default_sub_it_l4_permille(),
+            eff_stop_threshold: 0,
+            eff_stop_stretch: 0,
         }
     }
 
@@ -269,6 +282,8 @@ impl Params {
             params.decomp_target_size = profile.decomp_target_size;
             params.decomp_nb_phases = profile.decomp_nb_phases;
             params.l4_permille = profile.l4_permille;
+            params.eff_stop_threshold = profile.eff_stop_threshold;
+            params.eff_stop_stretch = profile.eff_stop_stretch;
         }
 
         params
