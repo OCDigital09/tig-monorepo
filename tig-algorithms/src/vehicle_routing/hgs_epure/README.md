@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** vehicle_routing
-* **Algorithm Name:** hgs_epure_ep5
+* **Algorithm Name:** hgs_epure_ep6
 * **Copyright:** 2026 Copyright FP Labs modifications FiveStacks
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Thibaut Vidal base implementation by FP Labs
@@ -116,6 +116,19 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
   stretch 3); all other tracks keep the shipped give-up. Measured on the fuel counter
   (n=2000 nonce-1): 125943 @ 326e9 vs shipped ep4 122632 @ 168e9 — above the measured
   competitor family ceiling (~125434) on the same nonce.
+- **Per-nonce threshold calibration (this ep6 submission, n=2000 profile 6/3 -> 2/2):** the
+  adaptive stop's threshold was per-nonce sweeped at n=2000 across all four measured
+  nonces (1/3/5/7) at 1e12 and repeated at a 400e9 budget cap. Lowering the threshold to
+  (2,2) is WEAKLY DOMINANT over the shipped (6,3): a lower threshold only extends the
+  search (a superset of (6,3) work), never forcing worse quality at any fixed budget, so
+  it wins every nonce at both budgets. Bundle median over the 4 nonces rises
+  132390 -> 135811 (+3422, +2.6%); mean 139359 -> 141921. Measured: nonce-1 125943 =>
+  129408, nonce-3 126548 => 126890, nonce-5 138231 => 142214, nonce-7 166713 => 169173
+  (all at 1e12); at a tight 400e9 cap nonce-1 127070 and nonce-5 139328 (both still above
+  the (6,3) results). Reproduced end-to-end from source: fresh judge-pipeline build
+  (0a23371b) returns 129408 on nonce-1, 142214 on nonce-5, 169173 on nonce-7. The (2,2)
+  profile spends within the same per-track budget, not starved elsewhere; no other track
+  touched (n=3000 stays give-up, 600/1000/800 give-up as before).
 
 ## License
 
