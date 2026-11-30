@@ -126,7 +126,7 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
   129408, nonce-3 126548 => 126890, nonce-5 138231 => 142214, nonce-7 166713 => 169173
   (all at 1e12); at a tight 400e9 cap nonce-1 127070 and nonce-5 139328 (both still above
   the (6,3) results). Reproduced end-to-end from source: fresh judge-pipeline build
-  (0a23371b) returns 129408 on nonce-1, 142214 on nonce-5, 169173 on nonce-7. The (2,2)
+  (0a23371b) returns 129408 on nonce-1, 142214 on nonce-5, 169173 on nonce-7. The
   (2,2) profile spends within the same per-track budget, not starved elsewhere; no other track
   touched (n=3000 stays give-up, 600/1000/800 give-up as before).
 - **Real-budget phase-timing (this ep8 submission, n=2000: decomp_nb_phases 10 -> 8):** at the
