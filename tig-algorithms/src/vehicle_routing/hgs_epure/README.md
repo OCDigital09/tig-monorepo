@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** vehicle_routing
-* **Algorithm Name:** hgs_epure_ep6
+* **Algorithm Name:** hgs_epure_ep8
 * **Copyright:** 2026 Copyright FP Labs modifications FiveStacks
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Thibaut Vidal base implementation by FP Labs
@@ -127,8 +127,20 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
   (all at 1e12); at a tight 400e9 cap nonce-1 127070 and nonce-5 139328 (both still above
   the (6,3) results). Reproduced end-to-end from source: fresh judge-pipeline build
   (0a23371b) returns 129408 on nonce-1, 142214 on nonce-5, 169173 on nonce-7. The (2,2)
-  profile spends within the same per-track budget, not starved elsewhere; no other track
+  (2,2) profile spends within the same per-track budget, not starved elsewhere; no other track
   touched (n=3000 stays give-up, 600/1000/800 give-up as before).
+- **Real-budget phase-timing (this ep8 submission, n=2000: decomp_nb_phases 10 -> 8):** at the
+  README-documented real per-instance budget (~500e9), the runtime truncates externally mid-phase
+  (EXIT 87) BEFORE any eff-stop config fires — the CAP dominates the stop, making threshold
+  choice irrelevant there (measured t1==t2). The soluble lever is phase-timing. Since "10 phases"
+  actually expands to ~26 once the l1..l4 permille schedule multiplies (n=2000 L1 0/L2 1000/L3
+  1000/L4 600), cutting decomp_nb_phases 10->8 removes near-zero-yield deep phases so more
+  high-yield L2/L3 phase-boundaries (where global-LS polish is saved) land before ~500e9 instead
+  of being mid-truncated. Measured at the real 500e9 budget: nonce-1 128466 -> 129942 (+1476),
+  nonce-5 140781 -> 140826 (+45); and ALSO wins at 1e12 (nonce-1 129408 -> 130949 — a genuine
+  improvement, not a cap-timing artifact). Judge-pipeline build reproduces 129942. Other
+  phase-timing changes tested and inferior at 500e9: decomp_target_size 400 (123470, finishes too
+  early), l4_permille 300 (128466, no change), their combination (123470).
 
 ## License
 
