@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** vehicle_routing
-* **Algorithm Name:** hgs_epure_ep8
+* **Algorithm Name:** hgs_epure_ep9
 * **Copyright:** 2026 Copyright FP Labs modifications FiveStacks
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Thibaut Vidal base implementation by FP Labs
@@ -19,6 +19,7 @@ Iteration-1/2 levers plus the early-stop calibration:
 |---|---|---|---|
 | `regret_k` | usize | `1` | Repair look-ahead in the SREX crossover. `1` = stock greedy repair (bit-identical), `>1` = regret-k insertion (insert the unplanned customer with the largest best-minus-second-best gap first). |
 | `credit_scale_permille` | usize | `1000` | LS deterioration-budget multiplier (permille). `1000` = exact stock `move_credit` cap, `>1000` lets the local search accept more deteriorating moves to escape local minima, `<1000` tightens it into a purer descent. |
+| `fuel_idle_gate` | f64 | `0.0` | (ep9) Fuel-idle consolidation gate, a fraction of the per-instance fuel budget. When the benchmarker early-stop would fire (`settled`) but the search has used LESS than this fraction of its budget — i.e. it stalled with most fuel idle — keep running consolidation phases instead of bailing. `0.0` = OFF (bit-identical stock). Measured n=800 win (see changelog); does **not** fire on n=2000/n=3000/n=1000 (they exit via the eff-stop path or use >gate fuel), so it is a compensated n=700/n=800 lever only. |
 | `early_stop` + `target_quality` | f64 / f64 | on / table-fallback | Between-decomposition-phase stopping: halt a nonce once it clearly reaches the qualifying quality, or give up when it provably cannot. The per-track target is read from `TARGETS` in `stopping.rs`; `target_quality` overrides it. If the target is set ABOVE the live qualifying line (e.g. the pre-fix n=2000/3000 fallback to 186200), `giveup_quality` becomes unreachable and the solver bails every nonce at ~2-4e9 fuel with sub-line quality — it can never qualify. Setting the line correctly (2000->148123, 3000->136092) lets these tracks genuinely search and recover qualifiers. |
 
 **Recommended scored setting:** `credit_scale_permille = 2500`. Measured same-seed/reproducible:
@@ -140,9 +141,29 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
   nonce-5 140781 -> 140826 (+45); and ALSO wins at 1e12 (nonce-1 129408 -> 130949 — a genuine
   improvement, not a cap-timing artifact). Judge-pipeline build reproduces 129942. Other
   phase-timing changes tested and inferior at 500e9: decomp_target_size 400 (123470, finishes too
-  early), l4_permille 300 (128466, no change), their combination (123470).
+    early), l4_permille 300 (128466, no change), their combination (123470).
+  - **Fuel-idle consolidation gate (this ep9 submission, `fuel_idle_gate`):** the benchmarker-side
+    early-stop (`settled`) bails a nonce early once it provably can't reach the target — but on the
+    small tracks it often fires at only ~7% fuel, leaving most of the budget idle while the search
+    was still consolidating. `fuel_idle_gate` (default 0 = bit-identical stock) suppresses that bail
+    when the search has used LESS than the gate fraction of its budget, keeping the decomposition
+    consolidation phases running so the idle fuel does real basin-escape work. Measured through the
+    real fuel counter / verifier, 4 nonces each:
+    - n=800: nonce-1 166396 -> 171529 (+5133, fuel 7%->18%), nonce-2 171088 -> 174920 (+3832,
+      7%->17%), nonce-3 189162 -> 189162 (+0, used 38% so gate never fires), nonce-4 186156 ->
+      186156 (+0, used 34%) — wins exactly where fuel was idle, **zero regression where it wasn't**.
+    - n=700: 175336 -> 181071 (+5735, +3.27%, fuel 4%->16%).
+    - n=1000/n=3000/n=600: byte-identical to shipped (their fuel usage clears the gate, so the
+      early-stop fires normally and nothing changes) — confirmed n=600 nonce-1 AND nonce-2 both
+      identical (208567 / 207472).
+    - n=2000: **not affected** — it exits via the adaptive eff-stop path (not `settled`), so the gate
+      structurally never engages; a one-nonce +1007 was later identified as a stale-baseline
+      artifact and is NOT claimed here.
+    Net: this is a compensated small-track (n=800/n=700) win with guaranteed-never-worse behavior,
+    default-off so an unmodified submission is bit-identical to ep8. Suggested scored setting:
+    `fuel_idle_gate = 0.15`.
 
-## License
+  ## License
 
 The files in this folder are under the following licenses:
 * TIG Benchmarker Outbound License

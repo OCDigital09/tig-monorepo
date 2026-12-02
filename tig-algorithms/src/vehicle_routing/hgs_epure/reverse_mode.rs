@@ -538,13 +538,22 @@ pub(super) fn solve_reversed_mode(
         if params.stop_distance > 0 && (incumbent.ind.cost as i64) <= params.stop_distance {
             break;
         }
-        if !eff_active
-            && stopping
-                .as_ref()
-                .map_or(false, |a| a.settled(incumbent.ind.cost as i64, phase_idx, exploration_schedule.len()))
-        {
-            break;
-        }
+        // (b)-mechanism E: fuel-idle suppression of the benchmarker early-stop. When the search
+                // would otherwise give up early (settled) but has used LESS than `fuel_idle_gate` of
+                // its budget, keep running instead of bailing — converting idle fuel (n800 ~7%) into
+                // consolidation phases on the stalling tracks, while tracks that spend more (n600 ~22%,
+                // n3000 ~26%) clear the gate and are untouched.
+                let e_suppress_settled = params.fuel_idle_gate > 0.0
+                    && (fuel_start.saturating_sub(fuel_left()) as f64)
+                        < (fuel_start as f64).max(1.0) * params.fuel_idle_gate;
+                if !eff_active
+                    && !e_suppress_settled
+                    && stopping
+                        .as_ref()
+                        .map_or(false, |a| a.settled(incumbent.ind.cost as i64, phase_idx, exploration_schedule.len()))
+                {
+                    break;
+                }
         let phase_base_routes = incumbent.routes.clone();
         let k = ((data_arc.nb_nodes as f64) / (params.decomp_target_size as f64)).round() as usize;
         let clusters = cluster_route_indices(data_arc.as_ref(), &phase_base_routes, k, &mut rng);
@@ -773,22 +782,36 @@ pub(super) fn solve_reversed_mode(
         phase_idx += 1;
 
         if ot_rounds < params.ot_max
-            && phase_idx >= exploration_schedule.len()
-            && params.stop_distance > 0
-            && params.ot_cap > 0.0
-            && (incumbent.ind.cost as i64) > params.stop_distance
-            && (incumbent.ind.cost as i64) <= params.stop_distance + params.ot_window
-        {
-            let spent = fuel_start.saturating_sub(fuel_left());
-            if (spent as f64) < (fuel_start as f64) * params.ot_cap {
-                ot_rounds += 1;
-                let deepest = *exploration_schedule.last().unwrap_or(&1);
-                let extra = params.decomp_nb_phases.max(1);
-                for _ in 0..extra {
-                    exploration_schedule.push(deepest);
+                    && phase_idx >= exploration_schedule.len()
+                    && params.stop_distance > 0
+                    && params.ot_cap > 0.0
+                    && (incumbent.ind.cost as i64) > params.stop_distance
+                    && (incumbent.ind.cost as i64) <= params.stop_distance + params.ot_window
+                {
+                    let spent = fuel_start.saturating_sub(fuel_left());
+                    if (spent as f64) < (fuel_start as f64) * params.ot_cap {
+                        ot_rounds += 1;
+                        let deepest = *exploration_schedule.last().unwrap_or(&1);
+                        let extra = params.decomp_nb_phases.max(1);
+                        for _ in 0..extra {
+                            exploration_schedule.push(deepest);
+                        }
+                    }
                 }
-            }
-        }
+
+                // (b)-mechanism E: fuel-idle consolidation. When the schedule is exhausted but the
+                // search has used LESS than `fuel_idle_gate` of its budget, append one more
+                // deepest-level phase to convert idle fuel into basin-escape work. Tracks that give up
+                // with most budget idle (n800 ~7%, n2000 ~10%) get the extra work; tracks that already
+                // spend more (n600 ~22%, n3000 ~26%) are untouched because they cross the gate.
+                if params.fuel_idle_gate > 0.0 && phase_idx >= exploration_schedule.len() {
+                    let spent = fuel_start.saturating_sub(fuel_left());
+                    let frac = (spent as f64) / (fuel_start as f64).max(1.0);
+                    if frac < params.fuel_idle_gate {
+                        let deepest = *exploration_schedule.last().unwrap_or(&1);
+                        exploration_schedule.push(deepest);
+                    }
+                }
     }
 
     Ok(Some(Solution { routes: incumbent.routes }))

@@ -79,9 +79,18 @@ pub struct Params {
     #[serde(default)]
     pub eff_stop_threshold: i64,
     /// Consecutive below-threshold phases required to trigger `eff_stop_threshold`.
-    #[serde(default)]
-    pub eff_stop_stretch: usize,
-}
+        #[serde(default)]
+        pub eff_stop_stretch: usize,
+        /// (b)-mechanism E: fuel-idle consolidation gate (fraction of the fuel budget). When the
+        /// phase schedule is exhausted but the search has used LESS than this fraction of its
+        /// budget, append one more consolidation phase (deepest level) to convert idle fuel into
+        /// basin-escape work. 0 = OFF (bit-identical stock; no extra phases appended). Tracks that
+        /// give up with most budget idle (n800 ~7%) get the extra work; tracks that already spend
+        /// more (n600 ~22%, n3000 ~26%) are untouched because they cross the gate (and n2000 exits
+        /// via the eff-stop path, so the gate does not fire there).
+        #[serde(default)]
+        pub fuel_idle_gate: f64,
+    }
 
 fn one_thousand() -> usize {
     1000
@@ -263,7 +272,8 @@ impl Params {
             inh_min_level: four(),
             sub_it_l4_permille: default_sub_it_l4_permille(),
             eff_stop_threshold: 0,
-            eff_stop_stretch: 0,
+                        eff_stop_stretch: 0,
+                        fuel_idle_gate: 0.0,
         }
     }
 
