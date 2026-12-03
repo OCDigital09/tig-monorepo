@@ -207,7 +207,7 @@ const TRACK_PROFILES: [TrackProfile; 7] = [
                    swapstar_capa_filter: 0.5, max_credit_deterioration: 20,
                    decomp_target_size: 250, decomp_nb_phases: 8, l4_permille: 600, eff_stop_threshold: 2, eff_stop_stretch: 2 },
     TrackProfile { nb_nodes: 3000, allow_swap3: true, granularity: 35, granularity2: 45,
-                   swapstar_capa_filter: 0.4, max_credit_deterioration: 25,
+                       swapstar_capa_filter: 0.3, max_credit_deterioration: 10,
                    decomp_target_size: 350, decomp_nb_phases: 10, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0 },
 ];
 
