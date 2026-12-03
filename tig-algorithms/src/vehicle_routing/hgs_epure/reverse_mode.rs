@@ -471,14 +471,14 @@ pub(super) fn solve_reversed_mode(
     }
 
     let mut incumbent = if let Some((routes, ind)) = best_ls_repair_feasible {
-        MasterState { routes, ind }
-    } else if let Some((routes, ind)) = best_constructive_feasible {
-        MasterState { routes, ind }
-    } else {
-        panic!("No feasible constructive solution found among the reversed-mode starts");
-    };
+            MasterState { routes, ind }
+        } else if let Some((routes, ind)) = best_constructive_feasible {
+            MasterState { routes, ind }
+        } else {
+            panic!("No feasible constructive solution found among the reversed-mode starts");
+        };
 
-    if let Some(save) = save_solution {
+        if let Some(save) = save_solution {
         let _ = save(&Solution {
             routes: incumbent.routes.clone(),
         });
@@ -543,18 +543,19 @@ pub(super) fn solve_reversed_mode(
         // settled and the adaptive eff-stop) so a stalling search keeps consolidating with
         // idle fuel instead of bailing. The PARAMETER `fuel_idle_gate` is the ON switch
         // (>0 activates the mechanism); the per-track effective gate is baked from the
-        // 10-nonce cross-solver (murelan) comparison — n1000/n2000 grinding proved
-        // continue-spend pays there (0.35), while n600/n800/n3000 keep 0.15 (overspend
-        // guards). Default 0 = OFF (bit-identical stock).
-        let eff_gate = if params.fuel_idle_gate > 0.0 {
-            match data_arc.nb_nodes {
-                1000 => 0.35,
-                2000 => 0.35,
-                _ => 0.15,
-            }
-        } else {
-            0.0
-        };
+        // 10-nonce cross-solver (murelan) comparison — n1000/n3000 grinding proved
+                // continue-spend pays there (0.35; n3000 median +4,683 vs 0.15), while
+                // n600/n800/n2000 keep 0.15 (n2000 was median-neutral at 0.35 — gains all
+                // above-median, +0 bundle median; n800 median tied). Default 0 = OFF.
+                let eff_gate = if params.fuel_idle_gate > 0.0 {
+                    match data_arc.nb_nodes {
+                        1000 => 0.35,
+                        3000 => 0.35,
+                        _ => 0.15,
+                    }
+                } else {
+                                    0.0
+                                };
         let e_fuel_idle = eff_gate > 0.0
             && (fuel_start.saturating_sub(fuel_left()) as f64)
                 < (fuel_start as f64).max(1.0) * eff_gate;
