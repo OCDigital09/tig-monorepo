@@ -538,16 +538,16 @@ pub(super) fn solve_reversed_mode(
         if params.stop_distance > 0 && (incumbent.ind.cost as i64) <= params.stop_distance {
             break;
         }
-        // (b)-mechanism E: fuel-idle suppression of the benchmarker early-stop. When the search
-                // would otherwise give up early (settled) but has used LESS than `fuel_idle_gate` of
-                // its budget, keep running instead of bailing — converting idle fuel (n800 ~7%) into
-                // consolidation phases on the stalling tracks, while tracks that spend more (n600 ~22%,
-                // n3000 ~26%) clear the gate and are untouched.
-                let e_suppress_settled = params.fuel_idle_gate > 0.0
+        // (b)-mechanism E (ep9): fuel-idle suppression. When the search has used LESS than
+                // `fuel_idle_gate` of its budget, suppress BOTH early-stop paths (benchmarker settled
+                // and, per ep9-#1, the adaptive eff-stop) so a stalling search keeps consolidating
+                // with idle fuel instead of bailing. Tracks that spend more clear the gate and stop
+                // normally. n2000 exits via eff-stop, so this is what unlocks it (it bails at ~10%).
+                let e_fuel_idle = params.fuel_idle_gate > 0.0
                     && (fuel_start.saturating_sub(fuel_left()) as f64)
                         < (fuel_start as f64).max(1.0) * params.fuel_idle_gate;
                 if !eff_active
-                    && !e_suppress_settled
+                    && !e_fuel_idle
                     && stopping
                         .as_ref()
                         .map_or(false, |a| a.settled(incumbent.ind.cost as i64, phase_idx, exploration_schedule.len()))
@@ -766,16 +766,24 @@ pub(super) fn solve_reversed_mode(
                 eff_stop_counter = 0;
             }
             if eff_stop_counter >= params.eff_stop_stretch {
-                if cfg!(feature = "eff_trace") {
-                    eprintln!(
-                        "EFFSTOP phase={} gain={} fuel_e9={} stretch={}",
-                        phase_idx,
-                        phase_gain,
-                        phase_fuel / 1_000_000_000,
-                        eff_stop_counter
-                    );
+                // ep9-#1: suppress the eff-stop when fuel is still mostly idle — the phase
+                // efficiency is low but the search has budget left to consolidate; reset the
+                // dead-streak counter and fall through (phase_idx still increments below), so
+                // a genuinely-dead streak fires the stop once fuel is spent.
+                if e_fuel_idle {
+                    eff_stop_counter = 0;
+                } else {
+                    if cfg!(feature = "eff_trace") {
+                        eprintln!(
+                            "EFFSTOP phase={} gain={} fuel_e9={} stretch={}",
+                            phase_idx,
+                            phase_gain,
+                            phase_fuel / 1_000_000_000,
+                            eff_stop_counter
+                        );
+                    }
+                    break;
                 }
-                break;
             }
         }
 

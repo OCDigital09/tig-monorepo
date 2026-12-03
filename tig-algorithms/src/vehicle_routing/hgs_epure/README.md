@@ -19,7 +19,7 @@ Iteration-1/2 levers plus the early-stop calibration:
 |---|---|---|---|
 | `regret_k` | usize | `1` | Repair look-ahead in the SREX crossover. `1` = stock greedy repair (bit-identical), `>1` = regret-k insertion (insert the unplanned customer with the largest best-minus-second-best gap first). |
 | `credit_scale_permille` | usize | `1000` | LS deterioration-budget multiplier (permille). `1000` = exact stock `move_credit` cap, `>1000` lets the local search accept more deteriorating moves to escape local minima, `<1000` tightens it into a purer descent. |
-| `fuel_idle_gate` | f64 | `0.0` | (ep9) Fuel-idle consolidation gate, a fraction of the per-instance fuel budget. When the benchmarker early-stop would fire (`settled`) but the search has used LESS than this fraction of its budget — i.e. it stalled with most fuel idle — keep running consolidation phases instead of bailing. `0.0` = OFF (bit-identical stock). Measured n=800 win (see changelog); does **not** fire on n=2000/n=3000/n=1000 (they exit via the eff-stop path or use >gate fuel), so it is a compensated n=700/n=800 lever only. |
+| `fuel_idle_gate` | f64 | `0.0` | (ep9) Fuel-idle consolidation gate, a fraction of the per-instance fuel budget. When an early-stop would fire (benchmarker `settled` OR the adaptive eff-stop) but the search has used LESS than this fraction of its budget — i.e. it stalled with most fuel idle — keep running consolidation phases instead of bailing. `0.0` = OFF (bit-identical stock). Measured wins on n=800 (see changelog) and n=2000 (eff-stop unlock); tracks that use more than the gate fraction (n=600/n=1000/n=3000) stop normally and are untouched. |
 | `early_stop` + `target_quality` | f64 / f64 | on / table-fallback | Between-decomposition-phase stopping: halt a nonce once it clearly reaches the qualifying quality, or give up when it provably cannot. The per-track target is read from `TARGETS` in `stopping.rs`; `target_quality` overrides it. If the target is set ABOVE the live qualifying line (e.g. the pre-fix n=2000/3000 fallback to 186200), `giveup_quality` becomes unreachable and the solver bails every nonce at ~2-4e9 fuel with sub-line quality — it can never qualify. Setting the line correctly (2000->148123, 3000->136092) lets these tracks genuinely search and recover qualifiers. |
 
 **Recommended scored setting:** `credit_scale_permille = 2500`. Measured same-seed/reproducible:
@@ -156,12 +156,16 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
     - n=1000/n=3000/n=600: byte-identical to shipped (their fuel usage clears the gate, so the
       early-stop fires normally and nothing changes) — confirmed n=600 nonce-1 AND nonce-2 both
       identical (208567 / 207472).
-    - n=2000: **not affected** — it exits via the adaptive eff-stop path (not `settled`), so the gate
-      structurally never engages; a one-nonce +1007 was later identified as a stale-baseline
-      artifact and is NOT claimed here.
-    Net: this is a compensated small-track (n=800/n=700) win with guaranteed-never-worse behavior,
-    default-off so an unmodified submission is bit-identical to ep8. Suggested scored setting:
-    `fuel_idle_gate = 0.15`.
+    - n=2000: **now unlocked by the same gate applied to the eff-stop path (ep9-#1):** n2000
+      exits via the adaptive eff-stop (not `settled`), so the ep9 gate alone never fired there;
+      extending `e_fuel_idle` to also suppress the eff-stop break while fuel is idle converts
+      n2000's ~10-13% fuel usage into real consolidation. Fresh-paired 3 nonces: nonce-1
+      130949 -> 132759 (+1810), nonce-2 156001 -> 161553 (+5552), nonce-3 126673 -> 128012
+      (+1339), fuel rising to ~16% (at the gate) in all three. n800 behavior unchanged
+      (re-verified 171529 with the same build).
+  Net: this is a compensated small-track (n=800/n=700) **and n=2000** win with
+  guaranteed-never-worse behavior, default-off so an unmodified submission is bit-identical
+  to ep8. Suggested scored setting: `fuel_idle_gate = 0.15`.
 
   ## License
 
