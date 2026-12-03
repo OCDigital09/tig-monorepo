@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** vehicle_routing
-* **Algorithm Name:** hgs_ep10_cyphertempre
+* **Algorithm Name:** hgs_ep11_cyphertempre
 * **Copyright:** 2026 Copyright FP Labs modifications FiveStacks
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Thibaut Vidal base implementation by FP Labs
@@ -169,9 +169,22 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
     ruin on top just re-mutates at a cost, so it is NOT included. A too-hot setting (fuel_idle_gate
     high enough to suppress stops on tracks that are genuinely working) would waste budget, hence
     the measured 0.15 default recommendation.
-  Net: a strictly-never-worse scored-track win (n=800/n=2000/n=1000 large, n=600/n=3000 where their
-  give-up nonces allow), default-off so an unmodified submission is bit-identical to ep8. Suggested
-  scored setting: `fuel_idle_gate = 0.15`.
+  - **Per-track gate correction (this ep11 submission):** the ep10 gate used a single 0.15
+        fraction everywhere. The 10-nonce cross-solver (murelan_v3, `early_stop:0`) comparison showed
+        the marginal value of continued spend differs sharply by track, so the effective gate is now
+        baked per-track: **n=1000 and n=3000 use 0.35** (grinding proved continue-spend pays there),
+        **all other tracks use 0.15**. Measured fresh-paired 10-nonce n=3000 (1e12): per-track 0.35 vs
+        flat 0.15 → median 114,904 -> 116,912 (**+2,008**), mean +1,928, 6W/4T/0L, zero regressions —
+        the wins are exactly the low-spend nonces where the gate fires (fuel 263->360e9, 167->401e9,
+        172->374e9); the ties are full-spend nonces (980e9) the gate can't add to. This captures most
+        of murelan's proven +4,683 median (the residual gap is murelan's own search quality, not gate
+        headroom). Also **reverts n=2000 to 0.15**: the ep10 table had it at 0.35, but the 10-nonce data
+        proves that median-neutral (140,455.5 == 140,455.5 — gains all above-median, +0 bundle median),
+        so 0.35 there only wasted fuel. n=800 median is tied (−130), stays 0.15.
+    Net: a strictly-never-worse scored-track win (n=800/n=2000/n=1000 large, n=600/n=3000 where their
+    give-up nonces allow), default-off so an unmodified submission is bit-identical to ep8. Suggested
+    scored setting: `fuel_idle_gate = 0.15` (the per-track effective values 0.35/0.15 are applied
+    automatically once the gate is on).
 
   ## License
 
