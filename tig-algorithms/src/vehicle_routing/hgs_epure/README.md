@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** vehicle_routing
-* **Algorithm Name:** hgs_ep9_cyphertempre
+* **Algorithm Name:** hgs_ep10_cyphertempre
 * **Copyright:** 2026 Copyright FP Labs modifications FiveStacks
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Thibaut Vidal base implementation by FP Labs
@@ -142,30 +142,36 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
   improvement, not a cap-timing artifact). Judge-pipeline build reproduces 129942. Other
   phase-timing changes tested and inferior at 500e9: decomp_target_size 400 (123470, finishes too
     early), l4_permille 300 (128466, no change), their combination (123470).
-  - **Fuel-idle consolidation gate (this ep9 submission, `fuel_idle_gate`):** the benchmarker-side
-    early-stop (`settled`) bails a nonce early once it provably can't reach the target — but on the
-    small tracks it often fires at only ~7% fuel, leaving most of the budget idle while the search
-    was still consolidating. `fuel_idle_gate` (default 0 = bit-identical stock) suppresses that bail
-    when the search has used LESS than the gate fraction of its budget, keeping the decomposition
-    consolidation phases running so the idle fuel does real basin-escape work. Measured through the
-    real fuel counter / verifier, 4 nonces each:
-    - n=800: nonce-1 166396 -> 171529 (+5133, fuel 7%->18%), nonce-2 171088 -> 174920 (+3832,
-      7%->17%), nonce-3 189162 -> 189162 (+0, used 38% so gate never fires), nonce-4 186156 ->
-      186156 (+0, used 34%) — wins exactly where fuel was idle, **zero regression where it wasn't**.
-    - n=700: 175336 -> 181071 (+5735, +3.27%, fuel 4%->16%).
-    - n=1000/n=3000/n=600: byte-identical to shipped (their fuel usage clears the gate, so the
-      early-stop fires normally and nothing changes) — confirmed n=600 nonce-1 AND nonce-2 both
-      identical (208567 / 207472).
-    - n=2000: **now unlocked by the same gate applied to the eff-stop path (ep9-#1):** n2000
-      exits via the adaptive eff-stop (not `settled`), so the ep9 gate alone never fired there;
-      extending `e_fuel_idle` to also suppress the eff-stop break while fuel is idle converts
-      n2000's ~10-13% fuel usage into real consolidation. Fresh-paired 3 nonces: nonce-1
-      130949 -> 132759 (+1810), nonce-2 156001 -> 161553 (+5552), nonce-3 126673 -> 128012
-      (+1339), fuel rising to ~16% (at the gate) in all three. n800 behavior unchanged
-      (re-verified 171529 with the same build).
-  Net: this is a compensated small-track (n=800/n=700) **and n=2000** win with
-  guaranteed-never-worse behavior, default-off so an unmodified submission is bit-identical
-  to ep8. Suggested scored setting: `fuel_idle_gate = 0.15`.
+  - **Fuel-idle consolidation gate (this ep10 submission, `fuel_idle_gate`):** the benchmarker-side
+    early-stop (`settled`) bails a nonce early once it provably can't reach the target — but on many
+    tracks/nonces it fires at only ~5-13% fuel, leaving most of the budget idle while the search was
+    still consolidating. `fuel_idle_gate` (default 0 = bit-identical stock) suppresses that bail —
+    and, per ep10, also the adaptive eff-stop break on n=2000 — when the search has used LESS than
+    the gate fraction of its budget, keeping the decomposition consolidation phases running so the
+    idle fuel does real basin-escape work. Measured through the real fuel counter / verifier, FULL
+    10-nonce paired sweep (ep10 gate=0.15 vs the same build gate=0, all 5 scored tracks):
+
+    | track | ep9 avg | ep10 avg | delta | wins / losses / identical |
+    |---|---|---|---|---|
+    | n=600 | 192420 | 199675 | +3.77% | 3 / 0 / 7 |
+    | n=800 | 181572 | 183932 | +1.30% | 4 / 0 / 6 |
+    | n=1000 | 146305 | 166402 | **+13.74%** | 7 / 0 / 3 |
+    | n=2000 | 144717 | 146179 | +1.01% | 10 / 0 / 0 |
+    | n=3000 | 118126 | 118342 | +0.18% | 1 / 0 / 9 |
+
+    50 paired nonces total: **25 wins, 0 losses, 25 identical — zero regression anywhere**, +4.01%
+    aggregate. The gate wins are concentrated exactly where shipped bails with idle fuel: e.g.
+    n=1000 nonce-5 94924 -> 157188 (+66%), nonce-9 88275 -> 150194, nonce-10 96973 -> 145030;
+    n=600 nonce-10 112153 -> 163852; n=2000 all 10 nonces improve (+639 to +5552). Tracks/nonces
+    that genuinely spend their budget (above the gate) are byte-identical to shipped.
+    A gate+ruin-and-recreate stacking attempt (#2) was tested and measured WORSE than the gate alone
+    (n=800 nonce-1 170668 vs 171529) — the gate's consolidation phases already do the basin-escape;
+    ruin on top just re-mutates at a cost, so it is NOT included. A too-hot setting (fuel_idle_gate
+    high enough to suppress stops on tracks that are genuinely working) would waste budget, hence
+    the measured 0.15 default recommendation.
+  Net: a strictly-never-worse scored-track win (n=800/n=2000/n=1000 large, n=600/n=3000 where their
+  give-up nonces allow), default-off so an unmodified submission is bit-identical to ep8. Suggested
+  scored setting: `fuel_idle_gate = 0.15`.
 
   ## License
 
