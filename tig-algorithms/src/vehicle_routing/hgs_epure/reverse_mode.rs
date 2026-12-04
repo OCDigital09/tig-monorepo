@@ -548,12 +548,13 @@ pub(super) fn solve_reversed_mode(
                 // n600/n800/n2000 keep 0.15 (n2000 was median-neutral at 0.35 — gains all
                 // above-median, +0 bundle median; n800 median tied). Default 0 = OFF.
                 let eff_gate = if params.fuel_idle_gate > 0.0 {
-                    match data_arc.nb_nodes {
-                        1000 => 0.35,
-                        3000 => 0.35,
-                        _ => 0.15,
-                    }
-                } else {
+                                    match data_arc.nb_nodes {
+                                        600 => 0.25,
+                                        1000 => 0.35,
+                                        3000 => 0.35,
+                                        _ => 0.15,
+                                    }
+                                } else {
                                     0.0
                                 };
         let e_fuel_idle = eff_gate > 0.0
