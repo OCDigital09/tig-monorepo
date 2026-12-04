@@ -829,7 +829,7 @@ pub(super) fn solve_reversed_mode(
                 if params.fuel_idle_gate > 0.0 && phase_idx >= exploration_schedule.len() {
                     let spent = fuel_start.saturating_sub(fuel_left());
                     let frac = (spent as f64) / (fuel_start as f64).max(1.0);
-                    if frac < params.fuel_idle_gate {
+                    if frac < eff_gate {
                         let deepest = *exploration_schedule.last().unwrap_or(&1);
                         exploration_schedule.push(deepest);
                     }
