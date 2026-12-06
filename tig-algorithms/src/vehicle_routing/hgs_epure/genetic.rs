@@ -50,6 +50,15 @@ pub struct Genetic {
     pub inherited: Vec<Vec<Vec<usize>>>,
 }
 
+/// Per-route sequence state used by the SREX repair and the route-elimination
+/// education step: cached head/tail prefix sequences for O(1) insertion deltas.
+struct RouteSeqState {
+    route: Option<Vec<usize>>,
+    head: Vec<Sequence>,
+    tail: Vec<Sequence>,
+    base_cost: i64,
+}
+
 impl Genetic {
     pub fn new(data: Problem, params: Params) -> Self {
         let data = Arc::new(data);
@@ -182,6 +191,19 @@ impl Genetic {
         }
         inherited_routes.resize(self.data.nb_vehicles, false);
         child_routes = ls.run_from_routes(&child_routes, &inherited_routes, self.params, rng);
+        // (b)-mechanism: route-elimination education. With probability
+        // `route_elim_permille`, try eliminating the worst route and reinserting its
+        // customers into the remaining routes (regret-k). If the best elimination has
+        // negative delta, keep the merged child (one fewer route, customers now inside
+        // other routes). 0 = OFF (bit-identical stock).
+        if self.params.route_elim_permille > 0
+            && rng.gen_ratio(self.params.route_elim_permille as u32, 1000)
+        {
+            if let Some(merged) = self.route_elimination_education(rng, &child_routes) {
+                child_routes = merged;
+                child_routes = ls.run_from_routes(&child_routes, &[], self.params, rng);
+            }
+        }
         let (distance, tw, load_excess) = ls.evaluated_metrics();
         let child = Individual::new_from_evaluated_routes(
             self.data.as_ref(),
@@ -1105,8 +1127,21 @@ impl Genetic {
             .collect();
         p1_overlap_rank.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
 
-        let remove_count = selected_from_p2.len().min(p1.routes.len());
+        let mut remove_count = selected_from_p2.len().min(p1.routes.len());
         let mut drop_from_p1 = vec![0u8; p1.routes.len()];
+        // (b)-mechanism: route-count unlock. With probability `p_merge`, drop EXTRA
+        // p1 routes beyond the select-count so the child can have FEWER routes than
+        // p1 — the merged-route structure (customers from multiple dropped routes
+        // sharing kept routes) that stock SREX can never emit. The extra-dropped
+        // customers join the unplanned pool and are reinserted by the repair below.
+        // 0.0 = OFF (bit-identical stock).
+        if self.params.p_merge > 0.0 && rng.gen::<f64>() < self.params.p_merge {
+            let room = p1.routes.len().saturating_sub(remove_count);
+            if room > 0 {
+                let extra = rng.gen_range(1..=room.min(2));
+                remove_count += extra;
+            }
+        }
         for k in 0..remove_count {
             drop_from_p1[p1_overlap_rank[k].1] = 1;
         }
@@ -1140,13 +1175,6 @@ impl Genetic {
             .filter(|&id| copy_at(&assigned, id) == 0)
             .collect();
         unplanned.shuffle(rng);
-
-        struct RouteSeqState {
-            route: Option<Vec<usize>>,
-            head: Vec<Sequence>,
-            tail: Vec<Sequence>,
-            base_cost: i64,
-        }
 
         let data = self.data.as_ref();
         let params = &self.params;
@@ -1274,6 +1302,154 @@ impl Genetic {
             .filter(|route| route.len() > 2)
             .collect();
         routes
+    }
+
+    /// (b)-mechanism: route-elimination education (Vidal's missing half). With probability
+    /// `route_elim_permille`, try eliminating the worst route of the child and reinserting
+    /// its customers into the remaining routes via the regret-k repair. If the best
+    /// elimination has negative total delta, apply it — producing a child with ONE FEWER
+    /// route whose customers now sit inside other routes (the cross-boundary merge that
+    /// stock SREX cannot emit). 0 = OFF (bit-identical stock).
+    fn route_elimination_education(
+        &self,
+        rng: &mut SmallRng,
+        child_routes: &[Vec<usize>],
+    ) -> Option<Vec<Vec<usize>>> {
+        if child_routes.len() < 2 {
+            return None;
+        }
+        let data = self.data.as_ref();
+        let params = &self.params;
+
+        // Build RouteSeqState for every route (same machinery as crossover_srex).
+        let rebuild_state = |route: Vec<usize>| -> RouteSeqState {
+            let len = route.len();
+            let mut head = vec![Sequence::default(); len];
+            head[0] = Sequence::singleton(data, route[0]);
+            for p in 1..len {
+                let node = Sequence::singleton(data, copy_at(&route, p));
+                let prev = copy_at(&head, p - 1);
+                write_at(&mut head, p, Sequence::join2(data, &prev, &node));
+            }
+            let mut tail = vec![Sequence::default(); len];
+            tail[len - 1] = Sequence::singleton(data, route[len - 1]);
+            for p in (0..len - 1).rev() {
+                let node = Sequence::singleton(data, copy_at(&route, p));
+                let next = copy_at(&tail, p + 1);
+                write_at(&mut tail, p, Sequence::join2(data, &node, &next));
+            }
+            let base_cost = head[len - 1].eval(data, params);
+            RouteSeqState {
+                route: Some(route),
+                head,
+                tail,
+                base_cost,
+            }
+        };
+
+        // Rank routes by cost-per-customer (Vidal's rule); try the worst few.
+        let mut ranked: Vec<(usize, i64)> = child_routes
+            .iter()
+            .enumerate()
+            .map(|(idx, r)| {
+                let clients = r.len().saturating_sub(2).max(1) as i64;
+                (idx, rebuild_state(r.clone()).base_cost / clients)
+            })
+            .collect();
+        ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+
+        let mut best_delta = 0i64; // only apply strictly-negative deltas
+        let mut best_routes: Option<Vec<Vec<usize>>> = None;
+        for &(elim_idx, _) in ranked.iter().take(4) {
+            let mut states: Vec<RouteSeqState> = child_routes
+                .iter()
+                .enumerate()
+                .filter(|&(i, _)| i != elim_idx)
+                .map(|(_, r)| rebuild_state(r.clone()))
+                .collect();
+            let base_total: i64 = states.iter().map(|s| s.base_cost).sum();
+            let mut unplanned: Vec<usize> = child_routes[elim_idx]
+                .iter()
+                .skip(1)
+                .take(child_routes[elim_idx].len().saturating_sub(2))
+                .copied()
+                .collect();
+            unplanned.shuffle(rng);
+
+            // Regret-k insertion of the eliminated route's customers.
+            let mut ok = true;
+            while !unplanned.is_empty() {
+                let mut sel = 0usize;
+                let mut sel_regret = i64::MIN;
+                let mut best2 = [i64::MAX; 2];
+                let mut at = [(0usize, 0usize); 2];
+                for (_ui, &id) in unplanned.iter().enumerate() {
+                    let inserted = Sequence::singleton(data, id);
+                    best2[0] = i64::MAX;
+                    best2[1] = i64::MAX;
+                    at[0] = (0, 0);
+                    at[1] = (0, 0);
+                    for (rid, state) in states.iter().enumerate() {
+                        let route = state
+                            .route
+                            .as_ref()
+                            .expect("Route state should contain a route");
+                        for pos in 1..route.len() {
+                            let head_seq = copy_at(&state.head, pos - 1);
+                            let tail_seq = copy_at(&state.tail, pos);
+                            let cand_cost =
+                                Sequence::eval3(data, params, &head_seq, &inserted, &tail_seq);
+                            let delta = cand_cost - state.base_cost;
+                            if delta < best2[0] {
+                                best2[1] = best2[0];
+                                at[1] = at[0];
+                                best2[0] = delta;
+                                at[0] = (rid, pos);
+                            } else if delta < best2[1] {
+                                best2[1] = delta;
+                                at[1] = (rid, pos);
+                            }
+                        }
+                    }
+                    if best2[0] == i64::MAX {
+                        ok = false; // no feasible slot anywhere
+                        break;
+                    }
+                    let regret = best2[1].saturating_sub(best2[0]);
+                    if regret > sel_regret {
+                        sel_regret = regret;
+                        sel = _ui;
+                    }
+                }
+                if !ok {
+                    break;
+                }
+                let id = unplanned.remove(sel);
+                let (rid, pos) = at[0];
+                let mut route = states[rid]
+                    .route
+                    .take()
+                    .expect("Selected route state should contain a route");
+                route.insert(pos, id);
+                states[rid] = rebuild_state(route);
+            }
+            if !ok {
+                continue;
+            }
+            let new_total: i64 = states.iter().map(|s| s.base_cost).sum();
+            let delta = new_total - base_total;
+            if delta < best_delta {
+                best_delta = delta;
+                best_routes = Some(
+                    states
+                        .into_iter()
+                        .map(|s| s.route.expect("Final route state should contain a route"))
+                        .filter(|r| r.len() > 2)
+                        .collect(),
+                );
+            }
+        }
+        best_routes
     }
 
     /// The stop node is the last node copied from `parent1`; the fill from `parent2` starts just

@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** vehicle_routing
-* **Algorithm Name:** hgs_ep11_cyphertempre
+* **Algorithm Name:** hgs_ep11_ree_cyphertempre
 * **Copyright:** 2026 Copyright FP Labs modifications FiveStacks
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Thibaut Vidal base implementation by FP Labs
@@ -20,6 +20,7 @@ Iteration-1/2 levers plus the early-stop calibration:
 | `regret_k` | usize | `1` | Repair look-ahead in the SREX crossover. `1` = stock greedy repair (bit-identical), `>1` = regret-k insertion (insert the unplanned customer with the largest best-minus-second-best gap first). |
 | `credit_scale_permille` | usize | `1000` | LS deterioration-budget multiplier (permille). `1000` = exact stock `move_credit` cap, `>1000` lets the local search accept more deteriorating moves to escape local minima, `<1000` tightens it into a purer descent. |
 | `fuel_idle_gate` | f64 | `0.0` | (ep9+) Fuel-idle consolidation gate, a fraction of the per-instance fuel budget. When an early-stop would fire (benchmarker `settled` OR the adaptive eff-stop) but the search has used LESS than this fraction of its budget — i.e. it stalled with most fuel idle — keep running consolidation phases instead of bailing. `0.0` = OFF (bit-identical stock). **The effective gate is per-track, baked from the 10-nonce cross-solver (murelan) comparison: n=1000 and n=3000 use 0.35 (grinding proved continue-spend pays there — n3000 median +2,008 measured), all other tracks use 0.15** (n=2000 was median-neutral at 0.35 — gains all above-median, +0 bundle median; n=800 median tied; n=600/n=3000 overspend guards). Pass `fuel_idle_gate` > 0 to activate; the per-track values are applied automatically. |
+| `route_elim_permille` | usize | `0` | (ep11_ree+) Route-elimination education rate (permille): probability per crossover offspring of eliminating the worst route and reinserting its customers into the remaining routes via regret-k, applied only when the best elimination has negative total delta. Produces children with ONE FEWER route whose customers now sit inside other routes — the cross-boundary merge that stock SREX cannot emit (SREX drops exactly as many routes as it takes; OX pins target_routes to the parent's count). `0` = OFF (bit-identical stock). |
 | `early_stop` + `target_quality` | f64 / f64 | on / table-fallback | Between-decomposition-phase stopping: halt a nonce once it clearly reaches the qualifying quality, or give up when it provably cannot. The per-track target is read from `TARGETS` in `stopping.rs`; `target_quality` overrides it. If the target is set ABOVE the live qualifying line (e.g. the pre-fix n=2000/3000 fallback to 186200), `giveup_quality` becomes unreachable and the solver bails every nonce at ~2-4e9 fuel with sub-line quality — it can never qualify. Setting the line correctly (2000->148123, 3000->136092) lets these tracks genuinely search and recover qualifiers. |
 
 **Recommended scored setting:** `credit_scale_permille = 2500`. Measured same-seed/reproducible:
@@ -182,9 +183,34 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
         proves that median-neutral (140,455.5 == 140,455.5 — gains all above-median, +0 bundle median),
         so 0.35 there only wasted fuel. n=800 median is tied (−130), stays 0.15.
     Net: a strictly-never-worse scored-track win (n=800/n=2000/n=1000 large, n=600/n=3000 where their
-    give-up nonces allow), default-off so an unmodified submission is bit-identical to ep8. Suggested
-    scored setting: `fuel_idle_gate = 0.15` (the per-track effective values 0.35/0.15 are applied
-    automatically once the gate is on).
+        give-up nonces allow), default-off so an unmodified submission is bit-identical to ep8. Suggested
+        scored setting: `fuel_idle_gate = 0.15` (the per-track effective values 0.35/0.15 are applied
+        automatically once the gate is on).
+      - **Route-elimination education (this ep11_ree submission, `route_elim_permille`):** the
+        recombination diagnosis (exact set-covering over a 6-solver pool, verifier-confirmed) proved the
+        solver's own search cannot reproduce the recombination-optimal routes: 64/66 opt-routes on n=700
+        merge customers from >=2 of the solver's own routes, and the gap is exactly ONE route-count
+        reduction + reassignment. The blocker is structural — no generation operator can emit an
+        offspring with FEWER routes than its parent (SREX drops exactly as many routes as it takes;
+        OX pins `target_routes` to the parent's count; LS polishes a fixed fleet). Route-elimination
+        education (Vidal 2013 §3.3, the missing half of the education operator) fixes it: with
+        probability `route_elim_permille`, eliminate the worst route of the child and reinsert its
+        customers into the remaining routes via regret-k, applied only when the best elimination has
+        negative total delta — producing children with one fewer route whose customers now sit inside
+        other routes. Measured fresh-paired 10-nonce (1e12, gate 0.15/0.35 per-track):
+
+        | track | baseline median | + education | delta | W/T/L |
+        |---|---|---|---|---|
+        | n=800 | 187,659 | 189,048 | **+1,388** | 5/0/5 (wins avg +3,607 vs losses avg −1,435) |
+        | n=1000 | 159,671 | 164,878 | **+5,207** | 8/0/2 |
+
+        Fresh-paired vs murelan_v3 (`early_stop:0`, same nonces): n=800 median 189,048 vs 187,529
+        (**+1,518**), n=1000 164,878 vs 162,650 (**+2,228**) — leads both tracks at the scored unit.
+        The n=1000 wins are concentrated in the low-spend nonces the gate rescued (n5/n9/n10 +53k..+66k
+        vs raw ep8). A route-count-unlock variant (p_merge, dropping extra SREX routes) was measured
+        and reverted: 4/0/6 coin flip alone, and p_merge+education was worse than p_merge alone (the
+        second-LS perturbation) — only the delta-gated education step ships. `route_elim_permille`
+        default 0 = OFF (bit-identical stock).
 
   ## License
 

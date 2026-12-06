@@ -90,6 +90,18 @@ pub struct Params {
         /// via the eff-stop path, so the gate does not fire there).
         #[serde(default)]
         pub fuel_idle_gate: f64,
+        /// SREX route-count unlock: probability of dropping EXTRA p1 routes
+        /// beyond the select-count so the child can have FEWER routes than
+        /// p1 (the merged-route structure stock SREX cannot emit).
+        /// 0.0 = OFF (bit-identical stock).
+        #[serde(default)]
+        pub p_merge: f64,
+        /// Route-elimination education rate (permille): probability per offspring of
+        /// trying to eliminate the worst route and reinsert its customers into the
+        /// remaining routes (regret-k). Produces children with one fewer route — the
+        /// cross-boundary merge stock SREX cannot emit. 0 = OFF (bit-identical stock).
+        #[serde(default)]
+        pub route_elim_permille: usize,
     }
 
 fn one_thousand() -> usize {
@@ -274,6 +286,8 @@ impl Params {
             eff_stop_threshold: 0,
                         eff_stop_stretch: 0,
                         fuel_idle_gate: 0.0,
+                        p_merge: 0.0,
+                        route_elim_permille: 0,
         }
     }
 
