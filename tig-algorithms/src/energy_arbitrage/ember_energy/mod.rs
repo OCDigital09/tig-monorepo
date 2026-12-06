@@ -1,9 +1,13 @@
-// c008a_ember_energy — v2 flow-aware profit-maximizing arbitrage policy.
-// At each step: compute each battery's charge/discharge marginal value from the
-// observable DA-price curve (+ jump expectation + congestion), then greedily allocate
-// the highest-margin actions capped by line-flow feasibility AT THE MARGIN (the optimal
-// trades at the flow-limit boundary, unlike "charge hard then scale down" which
-// annihilates margin). No capturing closures (the LLVM fuel pass mis-instruments them).
+// ember_energy — energy_arbitrage solver (v14).
+// Hybrid policy: a per-battery Bellman DP value table (backward induction over the
+// horizon using expected RT prices) drives the large tracks; a DA-lookahead with
+// round-trip-efficiency-aware thresholds drives the small tracks. At each step the
+// policy greedily allocates the highest-marginal-value charge/discharge actions,
+// capped by line-flow feasibility AT THE MARGIN (the optimal trades live at the
+// flow-limit boundary, unlike "charge hard then scale down" which annihilates
+// margin). Track-dependent DP resolution keeps the 100-battery CAPSTONE track
+// within the fuel budget. No capturing closures (the LLVM fuel pass mis-instruments
+// them).
 
 use anyhow::Result;
 use serde_json::{Map, Value};
