@@ -1,3 +1,4 @@
+pub mod ember_energy;
 // c008_a001
 
 // c008_a002
