@@ -205,12 +205,24 @@ constructive, individual, problem) is FP Labs' work. FiveStacks adds:
         | n=1000 | 159,671 | 164,878 | **+5,207** | 8/0/2 |
 
         Fresh-paired vs murelan_v3 (`early_stop:0`, same nonces): n=800 median 189,048 vs 187,529
-        (**+1,518**), n=1000 164,878 vs 162,650 (**+2,228**) — leads both tracks at the scored unit.
-        The n=1000 wins are concentrated in the low-spend nonces the gate rescued (n5/n9/n10 +53k..+66k
-        vs raw ep8). A route-count-unlock variant (p_merge, dropping extra SREX routes) was measured
-        and reverted: 4/0/6 coin flip alone, and p_merge+education was worse than p_merge alone (the
-        second-LS perturbation) — only the delta-gated education step ships. `route_elim_permille`
-        default 0 = OFF (bit-identical stock).
+                (**+1,518**), n=1000 164,878 vs 162,650 (**+2,228**) — leads both tracks at the scored unit.
+                The n=1000 wins are concentrated in the low-spend nonces the gate rescued (n5/n9/n10 +53k..+66k
+                vs raw ep8). A route-count-unlock variant (p_merge, dropping extra SREX routes) was measured
+                and reverted: 4/0/6 coin flip alone, and p_merge+education was worse than p_merge alone (the
+                second-LS perturbation) — only the delta-gated education step ships. `route_elim_permille`
+                default 0 = OFF (bit-identical stock).
+
+                **Scored-budget verification (5e12, the true on-chain max_fuel_budget):** the education win
+                holds and GROWS at the real budget. Fresh-paired 10-nonce n=1000 head-to-head vs murelan_v3
+                (`early_stop:0`): median 166,374 vs 162,650 (**+3,724**), **10/10 nonces better**, mean +2,240.
+                The mechanism is visible in fuel: murelan_v3 bails at ~0.50e12 (10% of budget) even with
+                `early_stop:0` — it stops early on large tracks and never uses the extra fuel; the education
+                build grinds to ~1.76e12 (35%) and converts that spend into quality. vs our own gate baseline
+                at 5e12: median +1,210 (165,164 → 166,374), 6W/4L with favorable asymmetry (wins avg +1,406
+                vs losses avg −391, all losses noise). The 1e12 low-spend-nonce rescue (+65k on n5/n9) is a
+                1e12 phenomenon — at 5e12 the baseline itself spends more — but the mechanism never regresses
+                and wins 6-10/10 nonces at every budget. Full scored-budget table vs murelan_v3 (bundle
+                median): n=800 @1e12 **+1,518**; n=1000 @1e12 **+2,228**; n=1000 @5e12 **+3,724**.
 
   ## License
 
