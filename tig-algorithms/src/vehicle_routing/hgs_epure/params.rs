@@ -187,25 +187,33 @@ struct TrackProfile {
     l4_permille: usize,
     eff_stop_threshold: i64,
     eff_stop_stretch: usize,
+    /// Per-track route-elimination education rate (permille). The n600 rate sweep
+    /// (fresh-paired 10-nonce) showed the optimum is track-dependent: n600 peaks at
+    /// 300 (median +1,560 vs baseline, beating flat-200's +960 by +600, 5W/1T/4L
+    /// with wins avg +1,825 vs losses avg -1,108) while n3000 peaks at 200 (~250
+    /// routes vs ~50 — fewer routes means each elimination is a bigger structural
+    /// change, so more education attempts pay off). Applied as the default in
+    /// defaults(); a hyperparameter route_elim_permille still overrides it.
+    route_elim_permille: usize,
 }
 
 #[rustfmt::skip]
 const TRACK_PROFILES: [TrackProfile; 7] = [
     TrackProfile { nb_nodes:  600, allow_swap3: true, granularity: 35, granularity2: 45,
                    swapstar_capa_filter: 0.6, max_credit_deterioration: 25,
-                   decomp_target_size: 200, decomp_nb_phases:  9, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0 },
+                   decomp_target_size: 200, decomp_nb_phases:  9, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0, route_elim_permille: 300 },
     TrackProfile { nb_nodes:  700, allow_swap3: true, granularity: 30, granularity2: 45,
                    swapstar_capa_filter: 0.4, max_credit_deterioration: 30,
-                   decomp_target_size: 233, decomp_nb_phases:  8, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0 },
+                   decomp_target_size: 233, decomp_nb_phases:  8, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0, route_elim_permille: 200 },
     TrackProfile { nb_nodes:  800, allow_swap3: true, granularity: 25, granularity2: 35,
                    swapstar_capa_filter: 0.3, max_credit_deterioration: 10,
-                   decomp_target_size: 200, decomp_nb_phases: 11, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0 },
+                   decomp_target_size: 200, decomp_nb_phases: 11, l4_permille: 600, eff_stop_threshold: 0, eff_stop_stretch: 0, route_elim_permille: 200 },
     TrackProfile { nb_nodes:  900, allow_swap3: true, granularity: 30, granularity2: 40,
                    swapstar_capa_filter: 0.5, max_credit_deterioration: 20,
-                   decomp_target_size: 150, decomp_nb_phases: 12, l4_permille: 400, eff_stop_threshold: 0, eff_stop_stretch: 0 },
+                   decomp_target_size: 150, decomp_nb_phases: 12, l4_permille: 400, eff_stop_threshold: 0, eff_stop_stretch: 0, route_elim_permille: 200 },
     TrackProfile { nb_nodes: 1000, allow_swap3: true, granularity: 30, granularity2: 40,
                    swapstar_capa_filter: 0.5, max_credit_deterioration: 20,
-                   decomp_target_size: 200, decomp_nb_phases: 12, l4_permille: 600, eff_stop_threshold: 2, eff_stop_stretch: 2 },
+                   decomp_target_size: 200, decomp_nb_phases: 12, l4_permille: 600, eff_stop_threshold: 2, eff_stop_stretch: 2, route_elim_permille: 200 },
     // New on-chain tracks (n_nodes: 600/800/1000/2000/3000, announced 2026-11-18). Larger
     // instances decompose to moderate cluster counts (k ≈ n/target ≈ 7-9) with more phases
     // than the fallback preset, so the local search still gains from the decomposition that
@@ -217,10 +225,10 @@ const TRACK_PROFILES: [TrackProfile; 7] = [
     // stays 0.4: raising it to 1.0 is per-nonce non-robust (helps some, -7.6% on hard nonce 7).
     TrackProfile { nb_nodes: 2000, allow_swap3: true, granularity: 25, granularity2: 35,
                    swapstar_capa_filter: 0.5, max_credit_deterioration: 20,
-                   decomp_target_size: 250, decomp_nb_phases: 8, l4_permille: 600, eff_stop_threshold: 2, eff_stop_stretch: 2 },
+                   decomp_target_size: 250, decomp_nb_phases: 8, l4_permille: 600, eff_stop_threshold: 2, eff_stop_stretch: 2, route_elim_permille: 200 },
     TrackProfile { nb_nodes: 3000, allow_swap3: true, granularity: 35, granularity2: 45,
                        swapstar_capa_filter: 0.3, max_credit_deterioration: 10,
-                   decomp_target_size: 350, decomp_nb_phases: 10, l4_permille: 600, eff_stop_threshold: 2, eff_stop_stretch: 2 },
+                   decomp_target_size: 350, decomp_nb_phases: 10, l4_permille: 600, eff_stop_threshold: 2, eff_stop_stretch: 2, route_elim_permille: 200 },
 ];
 
 impl Params {
@@ -308,6 +316,7 @@ impl Params {
             params.l4_permille = profile.l4_permille;
             params.eff_stop_threshold = profile.eff_stop_threshold;
             params.eff_stop_stretch = profile.eff_stop_stretch;
+            params.route_elim_permille = profile.route_elim_permille;
         }
 
         params

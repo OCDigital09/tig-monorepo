@@ -633,6 +633,12 @@ pub(super) fn solve_reversed_mode(
                 .collect();
             let mut params_sub =
                 Params::initialize_at_level(hyperparameters, sub_exploration_level, &sub_problem);
+            // The subproblem's nb_nodes (cluster size) matches no TRACK_PROFILES row, so the
+            // per-track route_elim_permille default (set in the master's defaults()) does NOT
+            // flow into the sub-GA — propagate it explicitly. (The hyperparameter path works
+            // because with_overrides applies it to both; the per-track default only lands in
+            // the master.)
+            params_sub.route_elim_permille = params.route_elim_permille;
             params_sub.decomp_nb_phases = 0;
             if params.sub_mu_permille != 1000 {
                 params_sub.mu_start =
