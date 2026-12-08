@@ -550,6 +550,7 @@ pub(super) fn solve_reversed_mode(
                 let eff_gate = if params.fuel_idle_gate > 0.0 {
                                     match data_arc.nb_nodes {
                                         600 => 0.25,
+                                        800 => 0.45,
                                         1000 => 0.45,
                                         3000 => 0.35,
                                         _ => 0.15,
