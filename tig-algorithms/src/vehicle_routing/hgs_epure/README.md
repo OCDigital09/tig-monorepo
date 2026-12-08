@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** vehicle_routing
-* **Algorithm Name:** hgs_ep11_ree_cypher
+* **Algorithm Name:** hgs_ep12_cypher
 * **Copyright:** 2026 Copyright FP Labs modifications FiveStacks
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Thibaut Vidal base implementation by FP Labs
