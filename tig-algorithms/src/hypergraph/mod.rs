@@ -1,3 +1,5 @@
+// pub mod ember_hyper; /* TEMP removed: fork builds use baked build_so (no ember_hyper) */
+
 // c005_a001
 
 // c005_a002
@@ -1995,3 +1997,14 @@
 // c005_a998
 
 // c005_a999
+pub mod ember_freud;
+// pub mod ember_f1;
+// pub mod ember_f2;
+// pub mod ember_f3;
+// pub mod ember_f4;
+// pub mod ember_f5;
+// pub mod ember_f6;
+// pub mod ember_spec;
+// pub mod ember_temp;
+// pub mod ember_leiden;
+// pub mod ember_bp;
