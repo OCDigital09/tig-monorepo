@@ -217,12 +217,12 @@ const TRACK_PROFILES: [TrackProfile; 7] = [
     // New on-chain tracks (n_nodes: 600/800/1000/2000/3000, announced 2026-11-18). Larger
     // instances decompose to moderate cluster counts (k ≈ n/target ≈ 7-9) with more phases
     // than the fallback preset, so the local search still gains from the decomposition that
-    // the profiled small tracks get. granularity for 2000/3000 is MEASURED on the judged
-    // build (0.0.8), not extrapolated: at n=3000 the solver reaches its quality plateau in
-    // ~2e9 of fuel (0.4% of the 500e9 cap) and compute-budget knobs (phases, sub-it, iteration
-    // caps) are inert — only WIDENING the swap*/neighborhood scope (granularity 35/45) escapes
-    // the plateau (+2% avg over 6 nonces, worst -0.8%, fuel 4.1e9=0.8% cap). swapstar_capa_filter
-    // stays 0.4: raising it to 1.0 is per-nonce non-robust (helps some, -7.6% on hard nonce 7).
+    // the profiled small tracks get. n=3000 granularity 35/45 VERIFIED at the real 5e12
+    // scored budget (judged 0.0.8, 5 nonces): +0.73% mean vs the narrower 20/30, winning 4/5
+    // (nonce 3 +2.3%, nonce 5 +2.1%). The result is BUDGET-DEPENDENT: at a tight 100e9 the
+    // narrower 20/30 wins 5/6 (wider neighborhood costs more per iteration, starving a small
+    // budget) — always A/B at the scored 5e12, never a smaller budget, or you flip the answer.
+    // swapstar_capa_filter: 0.3 on 3000 (murelan-tight); raising it is per-nonce non-robust.
     TrackProfile { nb_nodes: 2000, allow_swap3: true, granularity: 25, granularity2: 35,
                    swapstar_capa_filter: 0.5, max_credit_deterioration: 20,
                    decomp_target_size: 250, decomp_nb_phases: 8, l4_permille: 600, eff_stop_threshold: 2, eff_stop_stretch: 2, route_elim_permille: 200 },
