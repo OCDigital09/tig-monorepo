@@ -1997,7 +1997,7 @@
 // c005_a998
 
 // c005_a999
-pub mod ember_freud;
+pub mod cypher_freud;
 // pub mod ember_f1;
 // pub mod ember_f2;
 // pub mod ember_f3;
