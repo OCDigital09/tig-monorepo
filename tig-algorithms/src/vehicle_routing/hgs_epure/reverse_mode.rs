@@ -377,6 +377,21 @@ fn fuel_left() -> u64 {
     unsafe { core::ptr::read_volatile(core::ptr::addr_of!(__fuel_remaining)) }
 }
 
+/// Diversify the per-instance seed so a run explores an independent basin. salt == 0 returns the
+/// seed unmodified, which keeps the default path bit-identical to stock.
+fn salted_seed(base: [u8; 32], salt: usize) -> [u8; 32] {
+    if salt == 0 {
+        return base;
+    }
+    let mut s = base;
+    let b = (salt as u64).to_le_bytes();
+    for i in 0..8 {
+        s[i] ^= b[i];
+    }
+    s[0] = s[0].wrapping_add(salt as u8);
+    s
+}
+
 struct MasterState {
     routes: Vec<Vec<usize>>,
     ind: Individual,
@@ -417,7 +432,7 @@ pub(super) fn solve_reversed_mode(
     save_solution: Option<&dyn Fn(&Solution) -> Result<()>>,
     stopping: Option<Stopping>,
 ) -> Result<Option<Solution>> {
-    let mut rng = SmallRng::from_seed(data.seed);
+    let mut rng = SmallRng::from_seed(salted_seed(data.seed, params.seed_salt));
     let data_arc = Arc::new(data);
 
     let mut ls = LocalSearch::new(Arc::clone(&data_arc), params);
@@ -542,17 +557,18 @@ pub(super) fn solve_reversed_mode(
         // the effective gate of its budget, suppress BOTH early-stop paths (benchmarker
         // settled and the adaptive eff-stop) so a stalling search keeps consolidating with
         // idle fuel instead of bailing. The PARAMETER `fuel_idle_gate` is the ON switch
-        // (>0 activates the mechanism); the per-track effective gate is baked from the
-        // 10-nonce cross-solver (murelan) comparison — n1000/n3000 grinding proved
-                // continue-spend pays there (0.35; n3000 median +4,683 vs 0.15), while
-                // n600/n800/n2000 keep 0.15 (n2000 was median-neutral at 0.35 — gains all
-                // above-median, +0 bundle median; n800 median tied). Default 0 = OFF.
-                let eff_gate = if params.fuel_idle_gate > 0.0 {
+        // (>0 activates the mechanism); the per-track effective gate is baked per track.
+        // ep21: n3000 raised 0.35 -> 0.90 at the REAL 5e12 scored budget — 5/5 nonces,
+        // median +1,492 (123,490 -> 124,982), mean +1,172, CI [+998,+1,492] excludes 0,
+        // fuel 1.75e12 -> 4.60e12 (35% -> 92% of budget). The old 0.35 came from a
+        // 0.15-vs-0.35 comparison run at 1e12, which under-explored the headroom ABOVE
+        // 0.35; the hard nonces were budget-starved, not converged. Default 0 = OFF.
+        let eff_gate = if params.fuel_idle_gate > 0.0 {
                                     match data_arc.nb_nodes {
                                         600 => 0.25,
                                         800 => 0.45,
                                         1000 => 0.45,
-                                        3000 => 0.35,
+                                        3000 => 0.90,
                                         _ => 0.15,
                                     }
                                 } else {

@@ -90,6 +90,12 @@ pub struct Params {
         /// via the eff-stop path, so the gate does not fire there).
         #[serde(default)]
         pub fuel_idle_gate: f64,
+        /// Seed salt for trajectory diversification (best-of-k restart probe). XORs the per-instance
+        /// seed so a run explores an INDEPENDENT basin. 0 = OFF (bit-identical stock: the seed is
+        /// used unmodified). Used to MEASURE the per-run quality dispersion, which is the
+        /// precondition for a best-of-k restart portfolio to pay.
+        #[serde(default)]
+        pub seed_salt: usize,
         /// SREX route-count unlock: probability of dropping EXTRA p1 routes
         /// beyond the select-count so the child can have FEWER routes than
         /// p1 (the merged-route structure stock SREX cannot emit).
@@ -294,6 +300,7 @@ impl Params {
             eff_stop_threshold: 0,
                         eff_stop_stretch: 0,
                         fuel_idle_gate: 0.0,
+                        seed_salt: 0,
                         p_merge: 0.0,
                         route_elim_permille: 0,
         }
