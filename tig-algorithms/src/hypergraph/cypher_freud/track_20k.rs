@@ -162,7 +162,7 @@ pub fn solve(
         .unwrap_or(5);
 
     let (base_refine, base_ils, base_ils_quick, base_polish, base_post_balance) = match effort {
-        5 => (500000, 6, 70, 300, 0),
+        5 => (2000000, 6, 70, 300, 0),
         4 => (5000, 5, 60, 200, 0),
         3 => (3000, 5, 50, 150, 64),
         2 => (2000, 5, 50, 100, 64),
@@ -174,7 +174,7 @@ pub fn solve(
     let refinement_rounds = hyperparameters
         .as_ref()
         .and_then(|p| p.get("refinement").and_then(|v| v.as_i64()))
-        .map(|v| v.clamp(50, 500_000) as usize)
+        .map(|v| v.clamp(50, 20_000_000) as usize)
         .unwrap_or(base_refine);
 
     let ils_iterations = hyperparameters

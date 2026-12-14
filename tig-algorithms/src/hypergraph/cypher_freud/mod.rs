@@ -98,7 +98,7 @@ println!("Sigma_freud_v11 - GPU-accelerated Hypergraph Partitioning");
     println!("  tabu_tenure      Tabu memory length (1-30, default: 12 or 14 depending on track)");
     println!("                   Higher values reduce cycling but can block good revisits");
     println!();
-    println!("  refinement       Main refinement rounds (50-500000, default from effort preset)");
+    println!("  refinement       Main refinement rounds (50-20000000, default from effort preset)");
     println!("                   Effort presets map to 500..10000 base rounds");
     println!();
     println!("  ils_iterations   Number of ILS cycles (1-10, default from effort preset)");

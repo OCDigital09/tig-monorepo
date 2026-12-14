@@ -47,8 +47,10 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > non-integer or out-of-range value takes the default.
 >
 > `effort` (0 to 5, default **5**) selects a per-track preset; `refinement`
-> (50 to 500000) overrides the preset's refinement rounds. The per-track default
-> refinement is now **500000**. `ils_iterations` (0–500, default 6) was measured
+> (50 to 20000000) overrides the preset's refinement rounds. The per-track default
+> refinement is now **2000000** (raised from 500000 after a measured +2,260 on the
+> 50k track, replicated across 6 nonces: 6/6 wins, mean +3,885, floor +2,761).
+> `ils_iterations` (0–500, default 6) was measured
 > to be inert on quality and is left at its default.
 
 The engine is anytime and deterministic: a feasible partition is saved as soon as
