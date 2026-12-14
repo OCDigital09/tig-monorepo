@@ -564,16 +564,17 @@ pub(super) fn solve_reversed_mode(
         // 0.15-vs-0.35 comparison run at 1e12, which under-explored the headroom ABOVE
         // 0.35; the hard nonces were budget-starved, not converged. Default 0 = OFF.
         let eff_gate = if params.fuel_idle_gate > 0.0 {
-                                    match data_arc.nb_nodes {
-                                        600 => 0.25,
-                                        800 => 0.45,
-                                        1000 => 0.45,
-                                        3000 => 0.90,
-                                        _ => 0.15,
-                                    }
-                                } else {
-                                    0.0
-                                };
+                    match data_arc.nb_nodes {
+                        600 => 0.25,
+                        800 => 0.45,
+                        1000 => 0.45,
+                        2000 => 0.90,
+                        3000 => 0.90,
+                        _ => 0.15,
+                    }
+                } else {
+                    0.0
+                };
         let e_fuel_idle = eff_gate > 0.0
             && (fuel_start.saturating_sub(fuel_left()) as f64)
                 < (fuel_start as f64).max(1.0) * eff_gate;
