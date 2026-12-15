@@ -6,8 +6,8 @@
 * **Algorithm Name:** hgs_ep22_cypher
 * **Copyright:** 2026 Copyright FP Labs modifications FiveStacks
 * **Identity of Submitter:** FiveStacks
-* **Identity of Creator of Algorithmic Method:** Thibaut Vidal base implementation by FP Labs
-* **Unique Algorithm Identifier (UAI):** null
+* **Identity of Creator of Algorithmic Method:** Thibaut Vidal (author of `hgs_advance`, advance `c002_a110`); base implementation by FP Labs
+* **Unique Algorithm Identifier (UAI):** c002_a110
 
 ## Hyperparameters
 
@@ -89,7 +89,8 @@ deterministic and anytime, and feasible solutions are reported through the TIG s
 
 ### Code References
 
-- Base algorithm: `hgs_epure`, authored by **FP Labs** (vehicle_routing, c002_a110). Copyright remains with FP Labs. This submission is a derivative fork of that base.
+- **Advance attributed:** `hgs_advance` — the `vehicle_routing` advance with UAI **`c002_a110`**, created by **Thibaut Vidal** (© 2026), submitted to TIG. This submission derives from that advance and carries its UAI.
+- Base code forked: `hgs_epure`, authored by **FP Labs** (vehicle_routing). Copyright remains with FP Labs. This submission is a derivative fork of that code, which itself builds on the `c002_a110` advance.
 - `hgs_prometheus`: the hybrid genetic search this lineage builds on (see References above).
 
 ### Modifications by FiveStacks (this submission)
