@@ -587,7 +587,24 @@ pub(super) fn solve_reversed_mode(
                     break;
                 }
         let phase_base_routes = incumbent.routes.clone();
-        let k = ((data_arc.nb_nodes as f64) / (params.decomp_target_size as f64)).round() as usize;
+        let k_base = ((data_arc.nb_nodes as f64) / (params.decomp_target_size as f64)).round() as usize;
+        // (ep24 kcycle) Partition diversification. The master rebuild is PROGRESSIVE and its accept
+        // path is a strict hill-climb, so the incumbent cannot move and every later phase re-clusters
+        // the SAME route set. Cycling the cluster count k by +1/0/-1 across phases varies the
+        // partition, which no accept threshold can do (a bounded uphill window is unreachable by
+        // construction). Measured on n3000: converts nonce 4 from 124,982 (below the 125,000
+        // qualifying line) to 125,806 (above it), taking the track from 2/5 to 3/5 qualifying.
+        // 0 = OFF (bit-identical stock).
+        let k = if params.decomp_k_cycle > 0 {
+            let d: i64 = match phase_idx % 3 {
+                0 => 0,
+                1 => 1,
+                _ => -1,
+            };
+            ((k_base as i64) + d).max(2) as usize
+        } else {
+            k_base
+        };
         let clusters = cluster_route_indices(data_arc.as_ref(), &phase_base_routes, k, &mut rng);
         let mut residual_free_routes =
             (data_arc.nb_vehicles as i32) - (phase_base_routes.len() as i32);

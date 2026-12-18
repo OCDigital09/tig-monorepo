@@ -96,6 +96,14 @@ pub struct Params {
         /// precondition for a best-of-k restart portfolio to pay.
         #[serde(default)]
         pub seed_salt: usize,
+        /// (ep24) Partition diversification: cycle the decomposition cluster count k by +1/0/-1
+        /// across phases (k = round(n/decomp_target_size) + delta). The master rebuild is progressive
+        /// and its accept path is a strict hill-climb, so after convergence every phase re-clusters
+        /// the same route set; cycling k varies the partition itself. Measured on n3000: crosses
+        /// nonce 4 over the 125,000 qualifying line (124,982 -> 125,806), taking the track from
+        /// 2/5 to 3/5 qualifying nonces. 0 = OFF (bit-identical stock).
+        #[serde(default)]
+        pub decomp_k_cycle: usize,
         /// SREX route-count unlock: probability of dropping EXTRA p1 routes
         /// beyond the select-count so the child can have FEWER routes than
         /// p1 (the merged-route structure stock SREX cannot emit).
@@ -301,6 +309,7 @@ impl Params {
                         eff_stop_stretch: 0,
                         fuel_idle_gate: 0.0,
                         seed_salt: 0,
+                        decomp_k_cycle: 0,
                         p_merge: 0.0,
                         route_elim_permille: 0,
         }
