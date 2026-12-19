@@ -52,6 +52,19 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > 50k track, replicated across 6 nonces: 6/6 wins, mean +3,885, floor +2,761).
 > `ils_iterations` (0–500, default 6) was measured
 > to be inert on quality and is left at its default.
+>
+> `nfull` (1 to 8, default **4** on the 10k track; raised from 1) selects how many
+> construction candidates are refined to completion before the best is kept. The
+> engine probes 8 candidates but previously fully refined only one, discarding the
+> rest on the strength of a short prefix race. Measured on 6 nonces at
+> n_h_edges=10000: mean **+1,566 (+0.54%)**, floor **+3,398 (+1.23%)**, no nonce
+> regressed (two identical, four improved). Fuel, measured by bisecting the budget
+> at which the run exhausts: `nfull=1` completes below 1e10, `nfull=4` between 1e10
+> and 3e10 — inside the 1e11 harness default. The 10k/20k tracks are the only ones
+> with this gate; the 50k/100k/200k tracks already evaluate multiple candidates
+> (their selection truncates to the top 4), so no change was made there. On the 20k
+> track the same setting measured a slight regression at 4.6x the run time and was
+> therefore **not** applied.
 
 The engine is anytime and deterministic: a feasible partition is saved as soon as
 one exists, and a saved solution is only ever replaced by a feasible better one.

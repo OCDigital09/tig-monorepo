@@ -249,11 +249,16 @@ pub fn solve(
         }
         v
     };
+    // Ring 261: nfull default raised 1 -> 4. The solver probes 8 construction
+    // candidates but fully refined only ONE, so the existing best_full mechanism
+    // (gated on nfull > 1) never activated and the other candidates were discarded
+    // on the strength of a 200-round prefix race. Measured on 6 nonces at 10k:
+    // mean +1,566 (+0.54%), FLOOR +3,398 (+1.23%), no nonce regressed.
     let nfull: usize = hyperparameters
         .as_ref()
         .and_then(|p| p.get("nfull").and_then(|v| v.as_i64()))
         .map(|v| v.clamp(1, 8) as usize)
-        .unwrap_or(1)
+        .unwrap_or(4)
         .min(ninit);
     let n_passes = if ninit > 1 { ninit + nfull } else { 1 };
     let mut probe_results: Vec<(usize, i64)> = Vec::new();
@@ -3508,13 +3513,23 @@ pub fn solve(
     let mut use_consensus_next = false;
 
     let mut ils_graph: Option<super::hrefine::State> = None;
+    // Ring 260: the ILS loop restores best-so-far at the start of EVERY iteration,
+    // so no iteration ever explores a different basin - that is the convergence
+    // mechanism. ils_restore=1 (default) keeps current behaviour = parity;
+    // ils_restore=0 lets each iteration continue from where the last one ended.
+    let ils_restore: i64 = hyperparameters
+        .as_ref()
+        .and_then(|p| p.get("ils_restore").and_then(|v| v.as_i64()))
+        .unwrap_or(1);
     for ils_iter in 0..ils_iterations {
-        let d_partition_restored = stream.memcpy_stod(&best_partition_host)?;
-        let d_nodes_in_part_restored = stream.memcpy_stod(&best_nodes_in_part_host)?;
-        d_partition = d_partition_restored;
-        d_nodes_in_part = d_nodes_in_part_restored;
-        partition_host_refine.copy_from_slice(&best_partition_host);
-        nodes_in_part_host.copy_from_slice(&best_nodes_in_part_host);
+        if ils_restore != 0 {
+            let d_partition_restored = stream.memcpy_stod(&best_partition_host)?;
+            let d_nodes_in_part_restored = stream.memcpy_stod(&best_nodes_in_part_host)?;
+            d_partition = d_partition_restored;
+            d_nodes_in_part = d_nodes_in_part_restored;
+            partition_host_refine.copy_from_slice(&best_partition_host);
+            nodes_in_part_host.copy_from_slice(&best_nodes_in_part_host);
+        }
 
         let seed = 123456789u64 + (ils_iter as u64) * 987654321u64;
 
