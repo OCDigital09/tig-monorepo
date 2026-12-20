@@ -60,7 +60,7 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > n_h_edges=10000: mean **+1,566 (+0.54%)**, floor **+3,398 (+1.23%)**, no nonce
 > regressed (two identical, four improved). Fuel, measured by bisecting the budget
 > at which the run exhausts: `nfull=1` completes below 1e10, `nfull=4` between 1e10
-> and 3e10 — inside the 1e11 harness default. The value is an interior optimum:
+> and 3e10 — against a platform fuel limit of 5e11, i.e. under 6%. The value is an interior optimum:
 > sweeping upward on the hardest nonce gives `nfull=4` 295,426, `nfull=6` 295,426
 > and `nfull=8` 295,323, against 292,056 at `nfull=1`. Raising it further does not
 > help and eventually hurts, because the candidate comparison itself uses the search

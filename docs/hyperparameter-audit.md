@@ -1,0 +1,72 @@
+# cypher_freud 10k hyperparameter audit
+
+Purpose: record which of the 10k track's ~30 hyperparameters were **tested and how they
+behave**, so nobody re-walks them. Every row below was measured on the hard nonce
+(nonce 5 at n_h_edges=10000), where the shipped default scores **295,426**.
+
+Method note: the audit found its one real defect by **reading the code**, not by
+benchmarking a hypothesis. The `nfull` default had been left at a value that made sense
+before the refinement budget grew from 500k to 2M. Look for that shape first:
+**a scalar that decides how much work a phase does, sized before the budget grew.**
+
+## Verdicts
+
+| knob | default | tested | verdict |
+| --- | --- | --- | --- |
+| **`nfull`** | **1 → 4** | 1,2,3,4,6,8 | **MIS-SET — the one real defect.** 4 is an interior optimum: 6 identical, 8 worse (-103) |
+| `probe_rounds` | 400 | 400,2k,10k,50k | **sufficient** — 25x longer picks identical candidates; 50k regresses (-207) |
+| `cscreen` | 500 | 500,2k,5k | raising it regresses on 6 nonces (mean -258, floor -1,809) |
+| `ils_quick_refine` | 70 | 70,700 | raising it regresses (-207) |
+| `post_ils_polish` | 300 | 300,3000 | inert |
+| `move_limit` | 200,000 | 200k,1M | inert |
+| `post_refinement` | 0 | 0,32,64,128 | **inert at every value** — effort=5 disabling it costs nothing |
+| `refinement` | 2,000,000 | 50 → 20M | already raised from 500k (measured +18.1% vs 50 rounds); saturated at 2M |
+| `ils_iterations` | 6 | — | previously measured inert on quality |
+| `ninit` | 8 | — | caps `nfull`; 8 candidates is the supply |
+
+**Untested** (no signal either way): `cinit`, `init_restart_id`, `effort`, `mlanes`,
+`mblocks`, `rmulti`, `swap_scale`, `hostflags`, `tiebreak`, `tabu_exec`, `tabu_tenure`,
+`gfloor`, `gfilter`, `reheat`, `reheat_temp`, `sched_exp`, `pen_mul`, `rfuse`, `gsort`,
+`exact_loop`, `exact_batch_rounds`.
+
+## The surrogate finding (documented so it is not re-tried)
+
+`SUM(lambda-1)` is a **better guide than the true objective** at every site tested. Five
+independent changes that gave the surrogate more or different information all made
+quality worse:
+
+| change | result |
+| --- | --- |
+| search objective -> true `SUM[lambda>1]` | **-2.0%** |
+| surrogate form -> `SUM(lambda-1)^2` | **-1.14%** |
+| candidate selection -> true cut | **-810** on nonce 0 |
+| `nfull` 4 -> 8 | **-103** |
+| `probe_rounds` 400 -> 50k | **-207** |
+
+Mechanism: penalising multi-part edges also drives lambda down (3->2->1), which benefits
+whatever runs next even when it scores slightly worse at that instant. **Do not re-try
+these five changes.**
+
+## Landscape observation
+
+Two unrelated knobs (`ils_quick_refine=700` and `probe_rounds=50000`) both land on
+**295,219** — an alternative basin that is reachable but **worse** than shipped. Evidence
+that the landscape has structure, not that it has headroom.
+
+## Fuel budget
+
+The platform fuel limit is **5e11 (500 billion) for all TIG challenges**. Measured usage
+at 10k: `nfull=1` completes below 1e10, `nfull=4` between 1e10 and 3e10 — **under 6% of
+the limit**. The 50k/100k/200k tracks self-impose `hfuel_budget` of 8e9/1e10/1.2e10
+(roughly 2% of the limit); that is a deliberate self-limit, not a platform constraint.
+
+**Consequence: fuel is not a binding constraint here.** ~94% of the budget is unspent, so
+the limit on further work is whether it *helps*, not whether it is affordable. Every knob
+tested so far says more work does not help.
+
+## Scope
+
+**10k only.** The 20k track shares the `nfull` gate and measured a slight regression at
+4.6x run time, so its default was left unchanged. The 50k/100k/200k tracks use different
+selection code (their own menus, `truncate(4)`, parabolic interpolation) and were **not
+audited** — that is the remaining gap.
