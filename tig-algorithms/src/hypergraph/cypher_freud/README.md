@@ -60,10 +60,12 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > n_h_edges=10000: mean **+1,566 (+0.54%)**, floor **+3,398 (+1.23%)**, no nonce
 > regressed (two identical, four improved). Fuel, measured by bisecting the budget
 > at which the run exhausts: `nfull=1` completes below 1e10, `nfull=4` between 1e10
-> and 3e10 — inside the 1e11 harness default. Wall time rises roughly 5–6x
-> (measured 1723s for 2 nonces at n_h_edges=10000 versus ~150s per nonce at
-> `nfull=1`), consistent with four full refinements instead of one. The 10k/20k
-> tracks are the only ones
+> and 3e10 — inside the 1e11 harness default. The value is an interior optimum:
+> sweeping upward on the hardest nonce gives `nfull=4` 295,426, `nfull=6` 295,426
+> and `nfull=8` 295,323, against 292,056 at `nfull=1`. Raising it further does not
+> help and eventually hurts, because the candidate comparison itself uses the search
+> surrogate, so a larger pool gives it more chances to pick a structurally
+> consolidated partition that scores worse. The 10k/20k tracks are the only ones
 > with this gate; the 50k/100k/200k tracks already evaluate multiple candidates
 > (their selection truncates to the top 4), so no change was made there. On the 20k
 > track the same setting measured a slight regression at 4.6x the run time and was
