@@ -50,6 +50,16 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > (50 to 20000000) overrides the preset's refinement rounds. The per-track default
 > refinement is now **2000000** (raised from 500000 after a measured +2,260 on the
 > 50k track, replicated across 6 nonces: 6/6 wins, mean +3,885, floor +2,761).
+> `href` (0/1, default **1** on the 50k track; raised from 0) enables the host-side
+> refinement module. The 50k track previously ran it off. Measured on 6 nonces at
+> n_h_edges=50000: mean **+289 (+0.101%)**, floor **+186 (+0.067%)**, all six nonces
+> improved, zero invalid solutions. The ILS inside that module contributes nothing at
+> this scale — `hils` 0, 10, 50 and 200 all give an identical result, because the
+> multi-level and FM passes already cover that ground — so the gain is the module
+> itself, not the ILS. The gain varies per instance (+66 to +541), as expected from a
+> host pass that resolves whatever the GPU leaves undone. The 100k and 200k tracks
+> also default `href` to 0; that has **not** been measured and is left unchanged.
+>
 > `ils_iterations` (default **50** on the 10k track; raised from 6) sets how many
 > iterated-local-search passes run after the main refinement. Each pass is cheap — a
 > 70-round quick refinement — so the cost is linear in the count, unlike `nfull`. The

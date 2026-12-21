@@ -4059,7 +4059,7 @@ pub fn solve(
             .and_then(|p| p.get(name).and_then(|v| v.as_i64()))
             .unwrap_or(def)
     };
-    let href = hp_i64("href", 0) != 0;
+    let href = hp_i64("href", 1) != 0;
     let fuel_at_start = super::fuel_remaining();
     if href {
 
