@@ -21,7 +21,7 @@ before the refinement budget grew from 500k to 2M. Look for that shape first:
 | `move_limit` | 200,000 | 200k,1M | inert |
 | `post_refinement` | 0 | 0,32,64,128 | **inert at every value** — effort=5 disabling it costs nothing |
 | `refinement` | 2,000,000 | 50 → 20M | already raised from 500k (measured +18.1% vs 50 rounds); saturated at 2M |
-| `ils_iterations` | 6 | — | previously measured inert on quality |
+| `ils_iterations` | 6 → **50** | 0,2,6,12,24,50,100,200,500 | **MIS-SET — the second real defect.** Monotone to 50 (295,426 → 295,737), then exactly flat to 500. 6 nonces: mean +248, floor +274, 6/6 improved |
 | `ninit` | 8 | — | caps `nfull`; 8 candidates is the supply |
 
 **Untested** (no signal either way): `cinit`, `init_restart_id`, `effort`, `mlanes`,

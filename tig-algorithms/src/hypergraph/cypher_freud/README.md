@@ -50,8 +50,14 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > (50 to 20000000) overrides the preset's refinement rounds. The per-track default
 > refinement is now **2000000** (raised from 500000 after a measured +2,260 on the
 > 50k track, replicated across 6 nonces: 6/6 wins, mean +3,885, floor +2,761).
-> `ils_iterations` (0–500, default 6) was measured
-> to be inert on quality and is left at its default.
+> `ils_iterations` (default **50** on the 10k track; raised from 6) sets how many
+> iterated-local-search passes run after the main refinement. Each pass is cheap — a
+> 70-round quick refinement — so the cost is linear in the count, unlike `nfull`. The
+> default of 6 was too low: on the hardest nonce the quality rises monotonically from
+> 292,056 at 0 through 295,426 at 6 to **295,737 at 50**, then is exactly flat at 100,
+> 200 and 500 — a converged fixed point, not a tuned optimum. Validated on 6 nonces:
+> mean **+248 (+0.086%)** and floor **+274 (+0.098%)**, with all six improving and no
+> invalid solutions.
 >
 > `nfull` (1 to 8, default **4** on the 10k track; raised from 1) selects how many
 > construction candidates are refined to completion before the best is kept. The
