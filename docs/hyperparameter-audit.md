@@ -122,3 +122,24 @@ the FINAL value, not a running one.**
 
 **Next step if revisited:** one build that prints the exact final count and attributes it to
 a site — not a move-set implementation on an unpinned number.
+
+## The forced-candidate port to 20k (measured, NOT shipped)
+
+The 10k forced-candidate change was ported to 20k. **It does not transfer.**
+
+| config | nonce 0 | nonce 3 (floor) |
+| --- | --- | --- |
+| OLD baseline `nfull=1` | 273,053 | 286,762 |
+| NEW forced `nfull=1` | **271,138 (-1,915)** | **286,326 (-436)** |
+| NEW forced `nfull=5` | 273,215 (+162) | 286,871 (+109) |
+
+**On 20k the forced candidate HURTS on its own (-1,915 / -436)** - the opposite of 10k,
+where the same change helped. With more refinements it edges ahead of the old baseline
+(+162 mean / +109 floor) but that is inside the noise band on two nonces, and 20k's
+spread is much wider than 10k's. It also costs **3.6x** (368s vs 102s).
+
+**Not shipped.** Reasons: 2 nonces is not a validation (10k shipped on 6, and every
+single-nonce lead this session either shrank or reversed at 6); +162 is marginal; the cost
+is 3.6x; and the mechanism differs from the one being ported, so the 10k result does not
+justify it. This is also consistent with the earlier finding that `nfull=4` regressed on
+20k - it does not contradict it.
