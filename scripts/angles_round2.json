@@ -1,0 +1,41 @@
+{
+  "query": "c005 hypergraph: the incumbent beats the leader on all 5 tracks. Measured this session: a balance-relaxing mechanism (PERCEIVE->RELAX->ACT) cut conn by 6.17% (7863->7378, feasible) on the real instance as a CPU probe, but ported into the solver it moved quality by only +54 = +0.019% (within noise) and was reverted. The probe improves the partition it is HANDED; the solver keeps searching and overwrites it. Nonce variance was 160x the effect. What is the highest-probability next design?",
+  "context": "Closed by measurement: refinement axis (2M optimal, 2.5x fuel nets zero), budget axis (92% idle = convergence wall), 14 move classes (all null vs the OLD incumbent), planted hierarchy (decoy), crude multilevel (falsified), pairwise flow refinement (fixed point - 9/10 heaviest pairs CAP-BLOCKED). Real evidence in hand: (a) 63.5% of cut edges span exactly TWO parts; (b) top 5% of boundary nodes carry 40.8% of cut-edge incidences; (c) parts sit at cap=142 with 36/64 having slack, total slack 306; (d) the balance cap is the binding constraint on improving moves (9/10 cap-blocked); (e) the balance-relax mechanism genuinely improves a partition, and its improvement is real but does not survive the solver's search. 7 measurement artefacts caught; 7-check probe protocol written. Shipped: cypher_freud with the 2M refinement default, on-chain.",
+  "perspectives": [
+    {
+      "name": "Relocate the balance-relax mechanism INSIDE the search loop",
+      "summary": "The measured failure is a PLACEMENT failure, not a mechanism failure. The probe proved the move genuinely improves a partition (conn -485, 6.17%, feasible, verified). Ported AFTER coarse_improve it did nothing, because the solver keeps searching and overwrites that state - and it competes for the same fuel. Put it INSIDE the loop instead: apply it to the working partition each ILS iteration, immediately before the state is uploaded to the GPU, so its improvement becomes the starting point for the next refinement rather than a transient. This is the only candidate in the campaign with a POSITIVE measured signal behind it - a real 6.17% on the real instance - and a specific, diagnosed reason it did not transfer. High value because it converts a known-real improvement into a placed one.",
+      "scores": {"coherence": 250, "relevance": 250, "novelty": 225, "consistency": 245, "depth": 250, "covenant": 225}
+    },
+    {
+      "name": "Fuel-accounting for any new phase (measure what it costs, not just what it gains)",
+      "summary": "Every null this campaign was read as 'the mechanism does not work' without ever measuring the fuel the mechanism CONSUMED. Fuel is a shared budget: a phase can improve the state it is handed and still lose overall by starving the refinement that follows. The balance-relax port is the clearest case - it ran 12 passes over all n nodes with an eviction scan, and its +54 was measured against a baseline that had that budget to spend elsewhere. Cheap to instrument (the solver already reports fuel), and it changes the verdict on every future null from 'inert' to 'inert OR budget-negative'. High value as an ENTRY CONDITION for any future build rather than as a standalone idea.",
+      "scores": {"coherence": 235, "relevance": 240, "novelty": 190, "consistency": 235, "depth": 230, "covenant": 225}
+    },
+    {
+      "name": "Optimise the WORST nonce, not the mean (the scored unit is a floor-mean)",
+      "summary": "Measured this session: nonce 0 sat 8,732 above the 6-nonce mean while the true effect of the mechanism was +54. The variance is enormous and the benchmarker aggregates a FLOOR-MEAN across solutions per track, so the worst nonces dominate the score. Every experiment this campaign optimised a mean or a single nonce. A solver tuned to raise its own FLOOR - more internal restarts, conservative final selection, a repair pass on the weakest run - could move the scored quantity without improving any typical run. Untested and directly aligned with the scoring rule.",
+      "scores": {"coherence": 240, "relevance": 245, "novelty": 215, "consistency": 230, "depth": 225, "covenant": 220}
+    },
+    {
+      "name": "Move the pairwise flow refinement inside the loop, with the balance cap enforced",
+      "summary": "The flow refinement is a fixed point when applied AFTER refinement to a converged partition (9/10 heaviest pairs cap-blocked). But inside the loop, on a PARTIAL partition mid-search, the same min-cut may have room: the cap is only binding at convergence. This re-tests the mechanism in the one regime it was never measured in, and it pairs naturally with the balance-relax relocation since both need the same inside-loop hook. Weakness: it is the same family that already measured a fixed point, so the prior is lower than the relocation idea.",
+      "scores": {"coherence": 220, "relevance": 225, "novelty": 200, "consistency": 215, "depth": 215, "covenant": 215}
+    },
+    {
+      "name": "Fix the probe-to-solver transfer method itself (make the probe predict the score)",
+      "summary": "The core methodological failure of this campaign: a probe measured a real 6.17% improvement in conn that transferred to +0.019% in quality. The probe and the scored path differ in two ways - the probe acts on a FIXED state, the solver on a MOVING one, and the probe measures conn while the score is quality at the scored unit. A harness that runs the actual solver, extracts the mid-search state, applies the candidate move there, and continues the search would make probe results predictive by construction. Expensive to build, but it would have saved this entire cycle and every future one.",
+      "scores": {"coherence": 230, "relevance": 220, "novelty": 195, "consistency": 225, "depth": 220, "covenant": 220}
+    },
+    {
+      "name": "Exploit the measured targeting concentration (top 5% of boundary nodes = 40.8% of the cut)",
+      "summary": "Measured: 427 boundary nodes carry 40.8% of cut-edge incidences. Every search this campaign swept uniformly over all n nodes or all boundary nodes. A search that allocates effort proportional to measured incidence - deep neighbourhood search on the ~427 heavy boundary nodes only - could find improvements the uniform sweeps miss, at a fraction of the fuel. Untested, cheap to measure, and it reuses machinery that already exists.",
+      "scores": {"coherence": 225, "relevance": 230, "novelty": 205, "consistency": 220, "depth": 210, "covenant": 215}
+    },
+    {
+      "name": "Accept the incumbent: bank the shipped win and stop",
+      "summary": "The shipped solver beats the leader on all five tracks and is on-chain. This session's mechanism-level attempts - flow refinement, three multilevel probes, the balance-relax port - produced one real probe result that did not transfer, and six artefacts. The refinement axis, the budget axis and the move-class space are all closed by measurement. The honest play may be to stop spending cycles and hold the win, given every remaining candidate has a weak prior and the last genuinely new mechanism did not survive contact with the solver.",
+      "scores": {"coherence": 240, "relevance": 225, "novelty": 140, "consistency": 250, "depth": 215, "covenant": 235}
+    }
+  ]
+}

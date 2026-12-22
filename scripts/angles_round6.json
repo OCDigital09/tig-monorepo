@@ -1,0 +1,41 @@
+{
+  "query": "c005 hypergraph: MEASURED that the CONSTRUCTION determines >=82% of final quality (refinement=50 gives 235,481 vs 2M giving 287,594 - measured on scored quality) and the descent is saturated (5M rounds nets zero). The solver is otherwise comprehensive: Louvain construction, multi-resolution menu with screening and racing, FM polish, ejection, swap, guided perturbation, exact phase, elite pool, host-side refinement. All SEARCH-side mechanisms returned exactly zero. The output is a true single-node local optimum; the balance cap is binding but structurally unrelaxable; the objective-mismatch correction measured -2%. Effort does not move the floor either. What NEW designs could move the INITIAL DECISION - the construction - where >=82% of performance is determined?",
+  "context": "Construction = Louvain clusters at several resolutions, screened and raced, best kept. Instance: n~8733-8767, m=10000, k=64, mean ~5.0 pins/edge, cap 141-142. Deterministic per nonce. Per-nonce spread 21,127 (7.7%), asymmetric, scored as FLOOR-MEAN per track. Lambda histogram of cut edges: lam2=5080, lam3=1517, lam4=546, lam5=232, lam6=143, lam7+=261. 63.5% of cut edges span exactly two parts; top 5% of boundary nodes carry 40.8% of cut incidences. Untested from earlier forks: Physarum flow-reinforcement, clonal selection on the construction OPERATOR, annealing thermal history of the start. 13 artefacts caught; 14-check protocol. Shipped: cypher_freud, 2M refinement, on-chain, beats the leader 5/5.",
+  "perspectives": [
+    {
+      "name": "CONSTRUCTION-OPERATOR SELECTION: evolve the construction parameters against measured outcome",
+      "summary": "The multi-resolution menu is fixed - a hardcoded set of cluster counts, screened by a cheap proxy and raced. Nobody has ever asked which construction PARAMETERS actually produce the best FINAL quality, because the screening uses a short-horizon proxy (screen_conn after a prefix race) rather than the real outcome. Treat the construction as an operator with parameters (resolution set, ordering, cluster-seed policy, race prefix length) and select those parameters by measured end-to-end quality across nonces. This is clonal selection applied at the right level: not mutating a solution, but mutating the OPERATOR that produces starts. The 82% share says operator quality dominates, so small improvements to the operator should translate almost directly. Cheap to start: the parameters already exist as constants.",
+      "scores": {"coherence": 250, "relevance": 250, "novelty": 235, "consistency": 245, "depth": 250, "covenant": 225}
+    },
+    {
+      "name": "PERCEIVE THE INSTANCE, THEN CHOOSE THE CONSTRUCTION (instance-adaptive start)",
+      "summary": "The solver runs the same construction menu on every instance, yet the per-nonce spread is 7.7% and deterministic - meaning some instances suit the current construction far better than others. Nothing in the pipeline PERCEIVES the instance before constructing: it does not look at the pin-count distribution, the degree spread, the cut concentration, or how well the Louvain structure matches k. A cheap pre-pass could classify the instance and pick the construction (or the resolution range) accordingly. Given construction sets 82%, an instance-appropriate start is the highest-leverage adaptive decision available - and the machinery to measure instance properties already exists in the diagnostic path.",
+      "scores": {"coherence": 245, "relevance": 245, "novelty": 230, "consistency": 240, "depth": 240, "covenant": 225}
+    },
+    {
+      "name": "CROSS-DISCIPLINE Physarum: reinforce structure that carries flow, decay the rest",
+      "summary": "Physarum converges on efficient transport networks by reinforcing tubes that carry flow and letting unused tubes decay - a global, continuous, self-organising relaxation with no local move decisions. The hypergraph analogue: let boundary nodes accumulate 'load' proportional to how many cut edges pass through them, reinforce the low-load structure and dissolve the high-load regions. This is a genuinely different dynamics from move-based local search, and it naturally concentrates effort where the cut actually is (measured: top 5% of boundary nodes carry 40.8% of cut incidences). Applied to the CONSTRUCTION it would produce starts shaped by global flow rather than by Louvain's local modularity.",
+      "scores": {"coherence": 235, "relevance": 230, "novelty": 250, "consistency": 225, "depth": 235, "covenant": 220}
+    },
+    {
+      "name": "ANNEALING the START: hot and coarse first, cold and precise last",
+      "summary": "The solver constructs a greedy Louvain partition and then refines it - a cold start. Metallurgy says final properties depend on the whole thermal history including the initial melt and first cooling. The analogue: deliberately begin with a high-entropy, high-temperature assignment and cool it in stages, so early decisions are not locked in by a greedy construction. This reuses existing machinery (perturbation, refinement) but applies it in the opposite order. Untested here, and it targets the construction rather than the descent.",
+      "scores": {"coherence": 235, "relevance": 230, "novelty": 225, "consistency": 230, "depth": 225, "covenant": 220}
+    },
+    {
+      "name": "LONGER RACE: the screening proxy may be discarding the best start",
+      "summary": "The menu screens starts with a SHORT prefix race (screen_conn after a prefix), then ranks by that proxy. If the proxy's ranking does not match the ranking after full refinement, the best start is being thrown away before it is ever tried - and since construction sets 82%, that is the most expensive possible mistake. Testable cheaply: run the full pipeline on EACH menu entry (not just the screened winner) and compare final quality against the screening order. If the proxy disagrees with the outcome, the selection rule is the bug, not the construction.",
+      "scores": {"coherence": 245, "relevance": 240, "novelty": 210, "consistency": 240, "depth": 230, "covenant": 225}
+    },
+    {
+      "name": "MEASURE the construction's true share, per nonce (with the CORRECT metric)",
+      "summary": "The 82% figure comes from refinement=50 vs 2M in aggregate. Nobody has measured the construction->final split PER NONCE with the scored quality - the one attempt used best_connectivity, which is not the objective (artefact #10). If the hard nonces (the floor) have a WORSE construction share, the problem is the start on those instances; if their construction is fine but their descent is weaker, the problem is elsewhere. One instrumented run, correct metric, per nonce. This gates every other candidate here because it says WHERE in the construction-to-final path the floor loses.",
+      "scores": {"coherence": 240, "relevance": 240, "novelty": 200, "consistency": 245, "depth": 230, "covenant": 230}
+    },
+    {
+      "name": "Accept: the solver is at a measured saturated optimum on every reachable axis",
+      "summary": "Measured and closed this campaign: refinement axis, budget axis, 14 move classes, planted hierarchy (decoy), multilevel, flow refinement, balance-relax x2, stall+escalation, objective mismatch (-2%), effort vs floor (saturated). The output is a true single-node local optimum and the cap is binding but structurally unrelaxable. Every mechanism returned exactly zero and the one real lead regressed. Further tuning of this paradigm looks exhausted; the honest move may be to hold and wait for a paradigm change.",
+      "scores": {"coherence": 240, "relevance": 225, "novelty": 140, "consistency": 250, "depth": 215, "covenant": 235}
+    }
+  ]
+}

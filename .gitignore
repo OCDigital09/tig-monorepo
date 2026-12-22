@@ -19,3 +19,8 @@ db_data/
 .DS_Store
 # Benchmark scratch: logs, instance dumps, result files
 .bench/
+
+# Build output
+*.map
+tig-algorithms/lib/
+tig-binary/src/entry_point.rs

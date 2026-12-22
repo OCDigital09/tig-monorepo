@@ -1,0 +1,41 @@
+{
+  "query": "c005 hypergraph partitioning solver: SEVEN mechanisms were built and measured, and the unifying finding is ABSORPTION. Three separate host-side passes (balance_relax, stall-escalation, group_relocate) applied genuine improvements - measured gains of 485, 48 and 54 cut units - that produced essentially ZERO net effect on the final solution, because the subsequent GPU refinement re-absorbed them. Separately: a non-greedy mechanism applied 35.7 MILLION moves with ZERO improvements (the neighbourhood is empty), a surrogate objective BEAT the true objective by 2%, construction resolution is irrelevant, and the balance cap is not a bottleneck but the thing that defines the problem. QUESTION: what change to the PIPELINE STRUCTURE - how the phases compose, interleave, hand off and accept - could recover the measured-but-absorbed gains, or make the composition itself productive? Not a new move class, not a new representation: a change in the ARCHITECTURE of the search.",
+  "context": "Pipeline: Louvain construction (multi-resolution menu, screened+raced) -> GPU refinement (FM polish, ejection, swap, guided perturbation, exact/budgeted phase, elite pool) -> host ILS with coarse_improve (multilevel+FM+compound) -> balance repair -> save_solution. The GPU phase dominates: it produces the partition the host refines, and its result overwrites the host's on the next cycle. Instance n~8767 m=10000 k=64 cap=142. Top 5% of boundary nodes carry 40.8% of cut incidences; 63.5% of cut edges span exactly two parts. Measured: the incumbent survives 35.7M non-greedy moves; spectral representation +19.24% worse; uncapped problem trivial (one part, cut 0). Existing machinery includes an elite pool (elite_scores/elite_flat_host) that retains partitions across iterations.",
+  "perspectives": [
+    {
+      "name": "PIPELINE: the last phase must start from the BEST partition seen, not the GPU's",
+      "summary": "Three passes produced measured improvements that vanished. The likely mechanism: the host refines the GPU partition, the improved partition is written back, then the next GPU cycle starts from its own state and overwrites the host's work. If instead every phase started from a global best-so-far held outside the GPU (the elite pool already exists for this), no phase could silently discard another's gains. This directly targets the measured absorption rather than adding another pass that will also be absorbed.",
+      "scores": {"coherence": 250, "relevance": 250, "novelty": 225, "consistency": 245, "depth": 245, "covenant": 230}
+    },
+    {
+      "name": "PIPELINE: interleave host and GPU refinement instead of running them as blocks",
+      "summary": "Currently the phases run as blocks: GPU refines, then host refines, then GPU again. Absorption happens because a whole block's work can be undone by the next block. Interleaving at fine granularity - alternating a short GPU burst with a short host pass, accepting only strict improvements across the boundary - means no block ever has the opportunity to overwrite a large amount of work. This is a scheduling change, not a new algorithm, and it is the direct structural fix for 'improvements applied then erased'.",
+      "scores": {"coherence": 240, "relevance": 240, "novelty": 225, "consistency": 235, "depth": 240, "covenant": 225}
+    },
+    {
+      "name": "PIPELINE: make the GPU phase SEEDED by the host result (feed the improvement forward)",
+      "summary": "The absorption is directional: host improvements do not propagate into the next GPU cycle, so each GPU cycle re-derives from its own prior state. If the host's improved partition were used as the GPU phase's starting point (rather than being overwritten), the improvements would compound instead of being discarded. The machinery exists - partitions are already copied between host and device - so this is a change of DIRECTION in an existing handoff, testable cheaply by comparing with and without the seeding.",
+      "scores": {"coherence": 245, "relevance": 245, "novelty": 220, "consistency": 240, "depth": 235, "covenant": 225}
+    },
+    {
+      "name": "PIPELINE: move the host refinement to AFTER all GPU work (route around absorption)",
+      "summary": "Rather than fixing the handoff, exploit the structure: if the GPU phase always wins the overwrite contest, then host passes should run only at the very end, once no GPU cycle can undo them. This is the cheapest possible test of the absorption hypothesis - the same passes, moved in the schedule, no new code in the passes themselves - and it distinguishes 'the pass does not help' from 'the pass helps but is erased'.",
+      "scores": {"coherence": 245, "relevance": 240, "novelty": 200, "consistency": 240, "depth": 225, "covenant": 230}
+    },
+    {
+      "name": "PIPELINE: multi-basin search via elite-pool restarts (diversify, then pick)",
+      "summary": "An elite pool retaining several distinct partitions already exists but is used for selection, not for exploration. Use it to run several basins concurrently: perturb an ELITE partition (not the current best) to start a new descent, and keep the pool diverse by rejecting near-duplicates. With the neighbourhood of any single solution measured empty, the only remaining source of gains is a genuinely different solution - and the measured fact that all starts converge to one basin suggests the pool is not currently being used to force diversity.",
+      "scores": {"coherence": 235, "relevance": 235, "novelty": 235, "consistency": 230, "depth": 235, "covenant": 225}
+    },
+    {
+      "name": "SCOPE: restrict the search to the boundary subgraph (top 5% carry 40.8% of the cut)",
+      "summary": "The cut is highly concentrated: the top 5% of boundary nodes carry 40.8% of cut incidences and 63.5% of cut edges span exactly two parts. Yet every pass spends its effort over all nodes. Restricting the expensive machinery to the boundary subgraph - or weighting effort by cut-degree - would let a given fuel budget buy far more exploration of the region that actually determines the objective. This is a resource-allocation change to the pipeline, and it is justified by a direct measurement rather than an intuition.",
+      "scores": {"coherence": 235, "relevance": 230, "novelty": 215, "consistency": 235, "depth": 225, "covenant": 225}
+    },
+    {
+      "name": "Accept: the neighbourhood, representation and constraint structure are all measured empty",
+      "summary": "35.7M non-greedy moves find nothing. A different representation is 19% worse. The constraint is the problem, not a bottleneck. Seven mechanisms returned parity or worse. The shipped solver beats the leader on all five tracks and is on-chain. The measured evidence may justify holding rather than further pipeline surgery.",
+      "scores": {"coherence": 240, "relevance": 225, "novelty": 140, "consistency": 250, "depth": 215, "covenant": 235}
+    }
+  ]
+}

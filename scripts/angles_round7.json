@@ -1,0 +1,41 @@
+{
+  "query": "c005 hypergraph partitioning: MEASURED WALL. The solver's incumbent survives a 35.7-million-move NON-GREEDY walk with ZERO improvements, and every greedy pass finds nothing. Construction is irrelevant (clusters=4 and 256 give identical results). The objective surrogate is bracketed (flatter -2%, steeper -1.14%, linear best). Effort is saturated. So the incumbent is optimal in the entire neighbourhood reachable by (a) 64-way node-to-part relocation at any granularity, and (b) any acceptance rule. QUESTION: what DIFFERENT REPRESENTATION or DECOMPOSITION of the problem could make this incumbent non-optimal? Not a better search, not a parameter - a formulation in which the current solution is not already a fixed point.",
+  "context": "Instance: n~8767 nodes, m=10000 hyperedges, k=64 parts, cap 142 (balance <=1.03x avg), mean 5.06 pins/edge. Objective: minimize the COUNT of cut hyperedges (sum[lambda>1]). Deterministic per nonce; scored as floor-mean across nonces. Existing machinery: Louvain construction, multi-resolution menu, FM polish, ejection, swap, compound/group moves (hcm), flow sweeps (hflow.rs), V-cycles, multilevel (hmulti.rs), tabu-ish non-greedy jet (hjet.rs), host refinement. All measured null. Shipped solver beats the leader 5/5 tracks. Cut-edge lambda histogram: lam2=5080, lam3=1517, lam4=546, lam5=232, lam6=143, lam7+=261.",
+  "perspectives": [
+    {
+      "name": "REPRESENTATION: partition the HYPEREDGES, not the nodes (the dual formulation)",
+      "summary": "The solver partitions nodes and counts cut hyperedges. The dual formulation partitions the HYPEREDGES into groups, and derives a node assignment from the overlap structure - an edge-group induces a node grouping. A move in the dual space changes MANY node assignments at once, so the incumbent's local optimality in node space says nothing about its optimality in edge space. This is a genuinely different solution space with a different neighbourhood, which is exactly what the measurement says is needed: the node-space neighbourhood is provably empty.",
+      "scores": {"coherence": 245, "relevance": 245, "novelty": 250, "consistency": 240, "depth": 245, "covenant": 225}
+    },
+    {
+      "name": "RELAXATION: spectral embedding then round (solve in a continuous space)",
+      "summary": "Instead of optimising the partition directly, embed the hypergraph into a continuous space (spectral / Laplacian eigenmap on the hypergraph's clique or star expansion), solve a relaxed continuous problem there, and round back to 64 parts. The continuous optimum generally does NOT correspond to the current incumbent, so this reaches solutions the discrete neighbourhood cannot express. The balance cap becomes a constraint in the relaxed problem. Untested here and mechanistically distinct from every existing pass, all of which operate on discrete assignments.",
+      "scores": {"coherence": 240, "relevance": 235, "novelty": 245, "consistency": 235, "depth": 240, "covenant": 225}
+    },
+    {
+      "name": "DECOMPOSITION: column generation / set partitioning over candidate parts",
+      "summary": "Reformulate as a set-partitioning problem: generate a large pool of candidate PARTS (each a feasible node subset within the cap), then select 64 of them covering all nodes exactly once, minimising cut edges. The LP relaxation gives dual prices that price new candidate parts, and the whole thing is solved by column generation. This converts an intractable local search into an LP-guided exact-ish framework, and critically the incumbent is just ONE feasible selection - the framework explores combinations of parts the current solver never considers because it only ever moves nodes between existing parts.",
+      "scores": {"coherence": 240, "relevance": 235, "novelty": 240, "consistency": 235, "depth": 240, "covenant": 225}
+    },
+    {
+      "name": "RELAXATION: Lagrangian on the balance constraint, solve the unconstrained problem exactly",
+      "summary": "The balance cap is measured to be BINDING and structurally unrelaxable, and it is the constraint that blocks most moves. Dualise it: assign a Lagrangian multiplier to each part's capacity, and solve the resulting UNCONSTRAINED hypergraph partitioning problem (which decomposes per-node and is far easier). Subgradient updates on the multipliers give a lower bound and, at convergence, a partition that respects balance at the optimum. This directly attacks the measured binding constraint rather than working around it.",
+      "scores": {"coherence": 240, "relevance": 240, "novelty": 235, "consistency": 235, "depth": 240, "covenant": 225}
+    },
+    {
+      "name": "REPRESENTATION: multi-objective / transformed objective whose optimum differs",
+      "summary": "The measured fact that a SURROGATE objective beat the true objective by 2% proves the landscape is different - and easier - in a transformed space. Push that further deliberately: optimise a composite (cut + a structural term such as part-size variance or a modularity-like term), find ITS optimum, then map back and measure the true cut. The current incumbent is a local optimum of cut alone; it need not be one of the composite. The surrogate bracketing says the linear penalty is best locally, but that bracketing was one-dimensional - a genuinely multi-dimensional transform is untested.",
+      "scores": {"coherence": 235, "relevance": 235, "novelty": 230, "consistency": 230, "depth": 235, "covenant": 225}
+    },
+    {
+      "name": "DECOMPOSITION: solve k-way as recursive bipartition (2-way is a different problem class)",
+      "summary": "64-way partitioning is often solved directly, but 2-way hypergraph partitioning is a much better understood problem with strong exact and near-exact methods. Recursively bipartitioning - splitting into 2, then 4, then 8... - uses a different move set at every level and a different balance constraint. The current solver's 64-way local search cannot see moves that only make sense as a re-split of a group of parts. Cheap to prototype since the existing FM/flow machinery works on 2-way too.",
+      "scores": {"coherence": 230, "relevance": 225, "novelty": 215, "consistency": 235, "depth": 225, "covenant": 225}
+    },
+    {
+      "name": "Accept: the incumbent is optimal in every reachable space; hold",
+      "summary": "35.7M non-greedy moves produce zero improvements. Every parameter axis is measured and saturated. The shipped solver beats the leader on all five tracks and is on-chain. The honest position may be that this instance/objective pair is at a genuine optimum for any formulation the team can build in available time, and that further effort has a poor expected return compared with holding.",
+      "scores": {"coherence": 240, "relevance": 225, "novelty": 140, "consistency": 250, "depth": 215, "covenant": 235}
+    }
+  ]
+}

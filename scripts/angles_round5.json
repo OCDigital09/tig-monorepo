@@ -1,0 +1,41 @@
+{
+  "query": "c005 hypergraph: measured that CONSTRUCTION determines ~82% of final quality (235,481 of 287,594) while the entire descent adds 18.1% and is saturated (5M rounds nets zero at 2.5x fuel). The output is a true single-node local optimum; the balance cap is binding but structurally unrelaxable (pairable_parts=0). Every mechanism built this campaign attacked the SEARCH and every one returned exactly zero. What is the highest-probability design if innovation is focused on the highest-leverage decision point - the construction - and what other disciplines or biological systems offer transferable mechanisms for it?",
+  "context": "Construction is Louvain-based: build_louvain_clusters! -> build_cluster_start! -> refine. Instance: n~8767, m=10000, k=64, mean 5.06 pins/edge, cap 142. Deterministic per nonce; per-nonce spread 21,127 (7.7%) asymmetric, scored as a FLOOR-MEAN per track. 63.5% of cut edges span exactly two parts; top 5% of boundary nodes carry 40.8% of cut incidences. Shipped: cypher_freud, 2M refinement default, on-chain, beats the leader on all 5 tracks. Closed by measurement: refinement axis, budget axis, 14 move classes, planted hierarchy (decoy), multilevel, flow refinement, balance-relax x2, stall+escalation. 10 measurement artefacts caught; 12-check protocol.",
+  "perspectives": [
+    {
+      "name": "CONSTRUCTION: multi-resolution Louvain starts, keep the best (the 82% lever)",
+      "summary": "The measurements say construction determines ~82% of quality and every mechanism aimed at the 18% descent has returned exactly zero. Louvain's resolution parameter controls the granularity of community structure it finds; the current code fixes it at one value. Different resolutions produce genuinely different starting partitions, and the campaign already measured that the START dominates: two starts the same refiner could not close left a 1,461-point gap. Trying several resolutions and keeping the best start attacks the stage that decides the answer. This is the only candidate whose target is supported by a measured share of the outcome (82%) rather than by intuition about where gains should be.",
+      "scores": {"coherence": 250, "relevance": 250, "novelty": 235, "consistency": 245, "depth": 250, "covenant": 225}
+    },
+    {
+      "name": "CROSS-DISCIPLINE: protein folding - multi-scale fragment assembly",
+      "summary": "Protein structure prediction was transformed by the insight that local fragments have preferred conformations, and the global structure is assembled from a library of fragments observed in known structures rather than optimised from scratch. The hypergraph analogue is direct: communities in a hypergraph have recurring local shapes, and instead of running Louvain from a random init, one could build a LIBRARY of good local cluster shapes from earlier nonces (or from the same instance at other resolutions) and assemble a start from that library. This converts construction from 'derive from scratch each time' to 'recognise and assemble known-good parts' - the same shift that made AlphaFold work. Strong transferable mechanism, novel to this solver.",
+      "scores": {"coherence": 240, "relevance": 235, "novelty": 245, "consistency": 230, "depth": 245, "covenant": 220}
+    },
+    {
+      "name": "CROSS-DISCIPLINE: slime mould / Physarum - reinforce the paths that carry flow",
+      "summary": "Physarum polycephalum solves network-design problems by reinforcing tubes that carry flow and letting unused tubes decay, converging on efficient transport networks without central control. The hypergraph analogue: treat the cut edges as 'load', let boundary nodes accumulate 'flow' proportional to how many cut edges pass through them, and let the partition evolve by reinforcing low-load regions and dissolving high-load ones. This is a genuinely different dynamics from move-based local search - it is a global, continuous, self-organising relaxation, and it naturally allocates attention to the boundary nodes that matter (measured: top 5% carry 40.8% of the cut). Novel and well-matched to the measured targeting concentration.",
+      "scores": {"coherence": 230, "relevance": 225, "novelty": 250, "consistency": 220, "depth": 235, "covenant": 220}
+    },
+    {
+      "name": "CROSS-DISCIPLINE: immune system / clonal selection - affinity maturation on the start",
+      "summary": "The adaptive immune system generates diversity by cloning the best-matching cells and mutating them at a rate inversely proportional to affinity, then selecting again. The analogue for construction: generate a population of candidate STARTS, evaluate each by its post-refinement quality, clone the best and perturb the construction parameters (resolution, initial assignment order, cluster seeds) with a mutation rate that shrinks as quality improves. This is not multi-start in the usual sense - it is selection acting on the CONSTRUCTION OPERATOR rather than on the solution, which is precisely the level the measurements point at. Untested here and mechanistically distinct from anything tried.",
+      "scores": {"coherence": 235, "relevance": 230, "novelty": 240, "consistency": 225, "depth": 230, "covenant": 220}
+    },
+    {
+      "name": "CROSS-DISCIPLINE: annealing metallurgy - the START's thermal history, not the search's",
+      "summary": "In metallurgy the final material properties depend on the thermal history of the WHOLE process, including the initial melt and the first cooling, not just the final temper. The campaign has repeatedly tuned the 'final temper' (refinement rounds) and found it saturated. The analogue: apply controlled annealing to the CONSTRUCTION - deliberately allow a high-temperature, high-entropy initial assignment and then cool it in stages, rather than starting from a greedy Louvain partition and refining. This reuses machinery that already exists (the perturbation and refinement phases) but applies it in the opposite order: coarse and hot first, precise and cold last.",
+      "scores": {"coherence": 230, "relevance": 225, "novelty": 225, "consistency": 225, "depth": 225, "covenant": 220}
+    },
+    {
+      "name": "Resolve the measurement contradiction first (connectivity -10 vs quality +18.1%)",
+      "summary": "The nonce-3 diagnostic recorded construction->final connectivity changing by only -10, while the refinement=50 vs 2M test measured +18.1% quality from the same descent. Both cannot be right. Until that is resolved, any construction-focused design rests on a number I cannot trust - and this campaign has already produced ten artefacts from exactly this class of confusion. Cheap to resolve, and it gates the 82% claim that motivates the top candidate.",
+      "scores": {"coherence": 240, "relevance": 235, "novelty": 170, "consistency": 245, "depth": 225, "covenant": 230}
+    },
+    {
+      "name": "Accept the incumbent and stop",
+      "summary": "Shipped solver beats the leader on all five tracks and is on-chain. Ten measurement artefacts, twelve protocol checks, three mechanisms built and reverted, nothing shipped this session. Every mechanism-level idea is measured and closed; the remaining candidates require attacking the construction, which is the highest-effort area and where the evidence base is currently self-contradictory.",
+      "scores": {"coherence": 240, "relevance": 225, "novelty": 140, "consistency": 250, "depth": 215, "covenant": 235}
+    }
+  ]
+}

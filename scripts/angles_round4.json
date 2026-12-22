@@ -1,0 +1,41 @@
+{
+  "query": "c005 hypergraph: THE POSITIVE CONTROL PASSED. With the descent disabled (refinement=50) quality is 235,481; with the full descent (refinement=2,000,000) it is 287,594 - the late descent is worth +18.1%, so the region DOES decide a large part of the answer. But three mechanisms placed in that region returned EXACTLY zero: balance-relax after refinement (gained=0, no move found), the same relocated before the save (byte-identical), and a stall detector + perturbation escalation inside the ILS loop (all 6 nonces byte-identical). So the mechanisms were MECHANICALLY INERT, not the region dead. The refinement is SATURATED at 2M (5M nets zero at 2.5x fuel) so more rounds is not the lever. What is the highest-probability next design that actually moves the descent?",
+  "context": "Deterministic per nonce. Per-nonce: 296326/284736/283568/275199/293682/292056, mean 287594, floor 275199, spread 21127 (7.7%) and ASYMMETRIC (best +8732 above mean, worst -12395 below). Scored aggregate is a FLOOR-MEAN per track. Construction is Louvain-based (build_louvain_clusters -> build_cluster_start -> refine) and contributes 235481 of 287594 (81.9%); the descent contributes the rest (+52,113 = 18.1%). ILS loop has 6 iterations and is documented inert on quality. 14 move classes were all null but measured against the OLD 500k incumbent, NOT the current 2M one. balance_relax found nothing on the 2M output. 8 measurement artefacts caught; 9-check protocol written. Shipped: cypher_freud, 2M refinement default, on-chain, beats the leader on all 5 tracks.",
+  "perspectives": [
+    {
+      "name": "RE-TEST the move classes against the CURRENT incumbent (all 14 were measured on a superseded solution)",
+      "summary": "Every move-class null was measured against the OLD 500k-era incumbent (conn 14,318). The shipped solver now produces a different, deeper solution (conn 7,863 equivalent), and the balance-relax result proves the difference is material: a mechanism that found a real 6.17% improvement on the old partition found EXACTLY ZERO on the current one. So the 14 nulls describe a solution that no longer ships. Re-testing the strongest classes (HU-LNS, and any that nearly passed) against the current incumbent is the single most likely place a real gain is hiding, because it is the only area where the evidence base is KNOWN to be stale rather than merely null. Protocol check 0.10 exists precisely because of this class of error.",
+      "scores": {"coherence": 250, "relevance": 250, "novelty": 215, "consistency": 250, "depth": 245, "covenant": 230}
+    },
+    {
+      "name": "Find WHERE in the descent the 18.1% is earned (instrument the refinement curve)",
+      "summary": "The refinement knob is a positive control that moves the score by 18.1%, so the descent is responsive - but nobody has measured WHERE inside those rounds the gain accrues. If most of the 18.1% is earned in the first few thousand rounds and the remaining 2M buy almost nothing (which the 2M/5M saturation suggests), then the descent is dominated by its OPENING phase, and that is where a better mechanism should be inserted. This is the same cheap sweep that produced the original 500k->2M finding, run with finer granularity, and it converts 'the descent matters' into 'this specific part of the descent matters' - a target rather than a direction.",
+      "scores": {"coherence": 240, "relevance": 245, "novelty": 200, "consistency": 240, "depth": 235, "covenant": 225}
+    },
+    {
+      "name": "Diagnose WHY balance_relax found zero moves on the current output",
+      "summary": "The mechanism found a real 6.17% on one partition and exactly zero on another. That difference is itself the finding: it means the current solution has NO cap-blocked improving move of the kind the mechanism looks for, OR the mechanism's candidate set is empty for a mechanical reason (its perception uses best_move_unconstrained with an unlimited cap, and returns nothing when every node's best target is already its own part). Distinguishing those two is cheap - count the candidate set rather than the moves applied - and it tells me whether the cap-blocking story that motivated the whole mechanism was ever true for the shipped solver. If the candidate set is empty, the mechanism was measuring a property of a stale partition and the whole family is correctly closed.",
+      "scores": {"coherence": 235, "relevance": 235, "novelty": 210, "consistency": 235, "depth": 225, "covenant": 225}
+    },
+    {
+      "name": "Attack the asymmetric tail with a floor-targeted objective",
+      "summary": "Measured: best +8,732 above the mean, worst -12,395 below, and the aggregate is a FLOOR-MEAN per track, so the tail costs more than the peak gains. Every tuning decision this campaign optimised a mean. A descent tuned to reduce WORST-CASE quality - more conservative acceptance, restarts on the weakest runs, or a repair pass targeted at the floor - attacks the quantity the score actually rewards. The stall mechanism aimed at this indirectly and was mechanically inert, but the objective framing itself remains untested and is aligned with the scoring rule.",
+      "scores": {"coherence": 235, "relevance": 240, "novelty": 205, "consistency": 225, "depth": 220, "covenant": 220}
+    },
+    {
+      "name": "Diagnose nonce 3 specifically (the floor instance)",
+      "summary": "Nonce 3 is 12,395 below the mean and deterministic, so it is a stable property of that instance. Nobody has examined what is structurally different about it: node/edge counts, degree distribution, clusterability, or how far its Louvain start is from its final answer. A cheap comparative analysis across the six instances could reveal a property the solver handles badly. Diagnostic rather than mechanistic, but it produces a NAMED target instead of a direction - and the floor is where the score is won.",
+      "scores": {"coherence": 230, "relevance": 235, "novelty": 215, "consistency": 225, "depth": 215, "covenant": 220}
+    },
+    {
+      "name": "Accept the incumbent and stop",
+      "summary": "Shipped solver beats the leader on all five tracks and is on-chain. This session produced nine caught measurement artefacts, a validated refinement default, and three mechanism-level nulls - two of which demonstrably changed not a single digit. Most axes are closed by measurement. The honest play may be to hold the win; the remaining candidates all require either re-testing a stale evidence base or attacking the descent, both of which are real work with no guarantee.",
+      "scores": {"coherence": 240, "relevance": 225, "novelty": 140, "consistency": 250, "depth": 215, "covenant": 235}
+    },
+    {
+      "name": "Build the probe INSIDE the real solver",
+      "summary": "Every probe this campaign measured a quantity that failed to transfer: conn instead of quality, a fixed state instead of a moving one, and once a stale instance. A harness that runs the actual solver, extracts the real mid-search state, applies the candidate change there, and continues would make probes predictive by construction. Expensive, but it would have prevented three of the nine artefacts - and every null has been followed by the unanswerable question 'did it even run?'.",
+      "scores": {"coherence": 225, "relevance": 220, "novelty": 195, "consistency": 225, "depth": 215, "covenant": 215}
+    }
+  ]
+}

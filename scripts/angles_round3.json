@@ -1,0 +1,41 @@
+{
+  "query": "c005 hypergraph: THREE mechanisms in a row have moved the solver by EXACTLY zero (balance-relax after refinement: gained=0; balance-relax relocated to just before save: byte-identical; stall-detection + perturbation-escalation INSIDE the ILS loop: all 6 nonces byte-identical to baseline). Also: the README records that ils_iterations (0-500, default 6) was measured INERT on quality. Hypothesis: the final answer is determined EARLY - by the construction and the first descent - and everything after is polish that converges to the same place. If true, every mechanism aimed at late-search is structurally unable to help. What is the highest-probability next design?",
+  "context": "The construction is Louvain-based: build_louvain_clusters! -> build_cluster_start! -> refine. Deterministic per nonce (verified: same nonce twice gives byte-identical quality). Per-nonce spread is 21,127 (7.7%) and ASYMMETRIC: best 296,326 (+8,732 above mean), worst (nonce 3) 275,199 (-12,395 below mean); mean 287,594. The scored aggregate is a FLOOR-MEAN per track, so the tail costs more than the best gains. Closed by measurement: refinement axis (2M optimal), budget axis (92% idle = convergence wall), 14 move classes, planted hierarchy (decoy), crude multilevel, pairwise flow refinement (fixed point), balance-relax (two placements), stall-detection+escalation. Shipped: cypher_freud with the 2M refinement default, on-chain, beats the leader on all 5 tracks. 8 measurement artefacts caught; 8-check protocol written.",
+  "perspectives": [
+    {
+      "name": "Move the leverage to the CONSTRUCTION: multi-resolution Louvain starts",
+      "summary": "Three mechanisms in a row moved nothing, and the one documented inert lever (ils_iterations) is also post-construction. The construction is Louvain-based: build_louvain_clusters! -> build_cluster_start! -> refine. Louvain's resolution parameter controls the granularity of the community structure it finds, and the current code fixes it. Different resolutions produce genuinely different starting partitions, and the START dominates the final quality (measured earlier in this campaign: two starts the same refiner could not close, a 1,461-point gap). A construction that tries SEVERAL resolutions and keeps the best start attacks the part of the pipeline that decides the answer, rather than the polish that demonstrably does not. Highest value because it targets the one stage where the evidence says the outcome is actually set.",
+      "scores": {"coherence": 250, "relevance": 250, "novelty": 230, "consistency": 245, "depth": 250, "covenant": 225}
+    },
+    {
+      "name": "Measure WHERE the answer is determined (instrument the descent, not the mechanism)",
+      "summary": "I have now inferred 'the answer is set early' from three nulls, but I have never MEASURED it. The cheap decisive experiment: record the quality after construction, after the first refinement, and at the end. If construction + first descent already delivers ~99% of the final quality, that confirms the hypothesis and tells me exactly which stage to invest in - and it costs one instrumented run, no new mechanism. If the quality keeps climbing late, then the three nulls have a different explanation and I have been wrong about the structure. This is the cheapest high-information action available and it gates every candidate below it.",
+      "scores": {"coherence": 245, "relevance": 245, "novelty": 205, "consistency": 245, "depth": 240, "covenant": 230}
+    },
+    {
+      "name": "Attack the asymmetric tail: the floor-mean rewards fixing nonce 3, not raising nonce 0",
+      "summary": "Measured: the spread is asymmetric - best +8,732 above the mean, worst -12,395 below it - and the aggregate is a FLOOR-MEAN per track, so the tail costs more than the peak gains. The mechanism should therefore be validated against the FLOOR specifically, and the search should be tuned to reduce worst-case quality rather than improve typical quality. Nonce 3 at 275,199 is a named target. Untested as a deliberate objective (the stall mechanism targeted it indirectly and failed, but never measured where nonce 3's quality is lost).",
+      "scores": {"coherence": 235, "relevance": 240, "novelty": 210, "consistency": 230, "depth": 220, "covenant": 220}
+    },
+    {
+      "name": "Diagnose nonce 3 specifically (what makes that instance hard?)",
+      "summary": "Nonce 3 is 12,395 below the mean and deterministic, so it is a stable property of that instance, not noise. Nobody has looked at what is structurally different about it: node/edge counts, degree distribution, clusterability, pin-count mix, or how far the Louvain start is from the final answer. A cheap comparative analysis across the six recovered instances could reveal a property the solver handles badly - and unlike a blind mechanism, it produces a target. Cheap, diagnostic, no build.",
+      "scores": {"coherence": 230, "relevance": 235, "novelty": 215, "consistency": 225, "depth": 215, "covenant": 220}
+    },
+    {
+      "name": "Spend the idle budget EARLY instead of late",
+      "summary": "Measured: 92% of the fuel budget is idle and extra late refinement buys nothing (the 2.5x test netted zero) - a convergence wall. But that was tested LATE in the search. If the answer is set early, the idle budget should be spent on the CONSTRUCTION and the first descent: more initial candidates, deeper early refinement, before the trajectory is committed. This reframes the closed 'budget axis' as 'the budget was spent in the wrong phase', which is consistent with all three nulls. Same fuel, different allocation.",
+      "scores": {"coherence": 235, "relevance": 230, "novelty": 200, "consistency": 225, "depth": 220, "covenant": 215}
+    },
+    {
+      "name": "Build the probe INSIDE the real solver (make every future probe predictive)",
+      "summary": "Every probe this campaign measured a quantity that did not transfer: conn instead of quality, a fixed state instead of a moving one, and once a stale instance. A harness that runs the solver, extracts the real mid-search state, applies the candidate change there, and continues would make probes predictive by construction. Expensive, but it would have prevented three of the eight artefacts and every null has been followed by the question 'did it even run?'. Targets the METHOD rather than the algorithm.",
+      "scores": {"coherence": 225, "relevance": 220, "novelty": 195, "consistency": 225, "depth": 215, "covenant": 215}
+    },
+    {
+      "name": "Accept the incumbent and stop",
+      "summary": "Shipped solver beats the leader on all five tracks and is on-chain. This session produced eight caught artefacts, a validated refinement default, and THREE mechanism-level nulls - including two where the mechanism demonstrably never changed a single digit. The refinement axis, budget axis, move-class space, planted hierarchy, multilevel, flow refinement and balance-relax are all closed by measurement. The honest play may be to hold the win; the remaining candidates all require attacking the construction, which is the highest-risk, highest-effort area.",
+      "scores": {"coherence": 240, "relevance": 225, "novelty": 140, "consistency": 250, "depth": 215, "covenant": 235}
+    }
+  ]
+}

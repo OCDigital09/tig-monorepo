@@ -1,0 +1,41 @@
+{
+  "query": "c005 hypergraph: the incumbent (conn 7,863 unweighted cut) is a fixed point for 14 move classes, 2 relaxation schemes and a crude multilevel. Refinement is saturated at 2M, the budget is a convergence wall, the planted hierarchy is a decoy. What NEW approach could actually get performance into the headroom?",
+  "context": "Measured this campaign: refinement clamp was the one real win (2M default, +1.368%, on-chain). All move classes null. Budget 92% idle at 200k but 2.5x the rounds buys nothing -> convergence wall. Planted hierarchy = decoy (bounds exceed the leader). Probe harness has produced 3 artefacts (weak baseline, no cap, wrong balance metric). Instance: n=8782 m=10000 k=64, 51,422 pins (~5.9 pins/edge), balance cap 142.",
+  "perspectives": [
+    {
+      "name": "Flow-based refinement on the 2-pin subgraph (max-flow/min-cut moves)",
+      "summary": "The c005 objective counts CUT HYperedges. A hyperedge is cut unless ALL its pins share a part. With ~5.9 pins/edge, most cut edges are dominated by their 2-pin structure, and on the 2-pin subgraph the min-cut is solvable EXACTLY by max-flow. The hMetis/KaHyPar lineage gets much of its strength from exactly this: a flow-based move finds the OPTIMAL reassignment of a boundary region that FM can only approximate greedily. Critically this is NOT coarsening (which I measured) and NOT a gain-bucket heuristic (which is local) - it is an exact global move on a restricted subproblem. My tree has never had a max-flow routine. High value because it attacks the objective's actual structure rather than proposing another local move.",
+      "scores": {"coherence": 245, "relevance": 250, "novelty": 235, "consistency": 230, "depth": 245, "covenant": 215}
+    },
+    {
+      "name": "Balance-Slack Perception -> Balance-Relaxing Search (the layer's measured gap)",
+      "summary": "Parts sit at cap=142 with min=98: improving moves are blocked by the BALANCE CONSTRAINT, not the objective. I have never perceived balance headroom as a LIVE constraint surface - only as a post-hoc feasibility check (which is exactly why my probe mis-diagnosed a blocked move as objective saturation). The mechanism: perceive which part's cap blocks a candidate move, then execute a rebalancing chain to OPEN it, then take the move. This is the only gap the operating layer names as measured-open, and it is cheap to build inside the real solver. It is also the direct antidote to my own repeated misreading of 'no improving move' as 'no improving move exists'.",
+      "scores": {"coherence": 240, "relevance": 245, "novelty": 205, "consistency": 235, "depth": 225, "covenant": 215}
+    },
+    {
+      "name": "Cut-Composition decomposition: target the FEW hyperedges that dominate",
+      "summary": "Instead of treating conn as a scalar, decompose the 7,863 cut edges into contributors: which hyperedges, how many pins in each part (lambda), and which boundary nodes appear in the most of them. If a small subset dominates (a heavy tail), the search should allocate effort there rather than uniformly - and a targeted re-optimisation of just those edges' pin sets is a far smaller subproblem than the flat neighbourhood. Cheap to measure first (pure analysis of the recovered instance + incumbent), which fits the probe-before-build rule.",
+      "scores": {"coherence": 230, "relevance": 235, "novelty": 200, "consistency": 225, "depth": 215, "covenant": 210}
+    },
+    {
+      "name": "Accept the incumbent: the search is at a genuine deep optimum",
+      "summary": "Evidence: 14 move classes null, the incumbent is a fixed point for an independent CPU refiner (delta +0), the budget is a convergence wall, the refinement is saturated, and the planted structure is a decoy. The one lever that ever worked is exhausted. The honest play may be to bank the win (beats the leader on all 5 tracks, on-chain) and stop spending cycles on a challenge whose remaining headroom has resisted every measured attack.",
+      "scores": {"coherence": 235, "relevance": 220, "novelty": 140, "consistency": 240, "depth": 210, "covenant": 225}
+    },
+    {
+      "name": "Multi-start diversity + consensus (the scored unit is a bundle MEAN)",
+      "summary": "Every selection was made on nonce 1 or a 6-nonce sample; the benchmarker averages ~10 nonces. A solver whose variance is lower - several internal starts reconciled to a consensus - could raise the bundle MEAN without improving any single run. Untested, and it targets the scored unit directly rather than the instance. Weak mechanism-novelty but real score relevance, and cheap.",
+      "scores": {"coherence": 215, "relevance": 225, "novelty": 175, "consistency": 210, "depth": 195, "covenant": 205}
+    },
+    {
+      "name": "Re-test the strongest move classes against the NEW 2M incumbent",
+      "summary": "All 14 nulls were measured against the OLD 500k incumbent (conn 14,318). The shipped 2M default produces a DIFFERENT, better solution (conn 7,863). So every 'fixed point' conclusion describes a solution that no longer ships. Re-running the strongest class (HU-LNS) against the current incumbent is cheap - except the implementation was lost to the prune and must be rewritten, and the new incumbent is BETTER (likely a deeper plateau), so the prior is weak.",
+      "scores": {"coherence": 220, "relevance": 215, "novelty": 160, "consistency": 205, "depth": 200, "covenant": 205}
+    },
+    {
+      "name": "Fix the probe harness (balance metric) and re-run the proper multilevel",
+      "summary": "The proper multilevel is still genuinely untested - my three probes each had a distinct artefact (weak baseline, no cap, wrong balance metric: nodes vs weights, and the cap is 142 not floor(141.3)). The fix is small: enforce the cap as ceil(1.03*avg) on WEIGHTED load, and assert the known-good incumbent passes as a precondition. But this is the fourth patch to an instrument that has failed three times, and the protocol I just wrote says to stop patching after three.",
+      "scores": {"coherence": 225, "relevance": 210, "novelty": 150, "consistency": 200, "depth": 190, "covenant": 205}
+    }
+  ]
+}
