@@ -1,3 +1,8 @@
+> **NOT THE PATH FOR `cypher_freud_2`.** This is the *Advance Rewards* evidence template
+> (an optional path for a discrete-method novelty claim). `cypher_freud_2` is a STANDARD
+> submission and is not governed by this document. Kept only as a reference to the
+> Advance mechanism.
+
 # The Advance Rewards path (objective 2) — what it actually requires
 
 Found in the corpus: `Advanced Submission Template - UNIQUE ALGORITHM IDENTIFIER.docx`
