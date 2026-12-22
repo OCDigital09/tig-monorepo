@@ -29,8 +29,17 @@ files for `sigma_freud`, `sigma_freud_v3`, `freud_opt`, `HyperFlow64 v3`.
 | **annealing** | `hypeman` (leader 12-22-25) | 200 rounds simulated annealing; 3 candidate targets per node; temperature 5.0 → 0 with a final greedy phase; balance as a penalty (1000 if full, 2 if nearly full) |
 | **cluster / refine** | `hyper_advanced_v2`, `hyper_cluster`, `hyper_cluster_memfix`, `hyper_improved`, `kessel_run`, `sith_lord` | **identical six kernels**: `hyperedge_clustering` → `compute_node_preferences` → `execute_node_assignments` → `compute_refinement_moves(_batched)` → `execute_refinement_moves` → `balance_final`. Variants differ only in round count (50-110) and batching. |
 
-**No algorithm in the survey performs multilevel coarsening.** Neither family is the
-literature's standard method.
+**CORRECTION (unsupported claim, 2026-12-21):** the claim below — "no algorithm does
+multilevel coarsening" — was inferred from **a 7-algorithm document**, NOT from the
+platform. The live algorithm list at `play.tig.foundation/challenges?challenge_id=c005`
+is **larger**, and the user reports **several entries use the same multilevel approach as
+`cypher_freud`**. That page could not be fetched (Vercel bot checkpoint; no Wayback
+snapshot; API paths unknown). **Treat the novelty assessment in section 4 as UNVERIFIED
+until the platform list is enumerated.** The 7-algorithm survey below is a *sample*, not
+the population.
+
+**No algorithm in the sample performs multilevel coarsening.** Neither family in the
+document is the literature's standard method. **This is a statement about the sample only.**
 
 **Note:** the leader in that document (12-22-25) is `hypeman`; the current leader is
 `mica_clintonite`. The leaderboard has moved — re-check before relying on this.
@@ -73,10 +82,10 @@ lineage, plus a host-side refinement module.
 
 | claim | verdict | basis |
 | --- | --- | --- |
-| novel to the TIG competition | **true** | no algorithm in the survey does coarsening |
+| novel to the TIG competition | **UNVERIFIED** | the 7-algorithm sample shows no coarsening, but the platform list is larger and the user reports several entries use multilevel. **Not established either way.** |
 | novel to the field | **false** | it is the canonical method; KaHyPar is state of the art |
 | novel to the GPU setting | **false** | gHyPart (2025), arXiv 2605.20497 (2026) |
-| novel in the *constraint set* | **UNVERIFIED** | those papers constrain "distinct inbound hyperedges per partition"; TIG bounds part size. If that difference is real the published work may not cover the TIG formulation — **this is the one live gap, and it is unverified.** |
+| novel in the *constraint set* | **UNVERIFIED** | those papers constrain "distinct inbound hyperedges per partition"; TIG bounds part size. If that difference is real the published work may not cover the TIG formulation — **unverified.** |
 
 **Consequence for the "novel licensable component" objective:** a component that is only
 novel *to this competition* is not licensable on novelty grounds. The defensible target
