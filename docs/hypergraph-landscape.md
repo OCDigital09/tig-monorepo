@@ -18,28 +18,42 @@ novelty reasoning was based on **one codebase plus a leaderboard**.
 
 ## 2. The TIG competitive landscape
 
-Source: `~/OneDrive/Desktop/Codebases/Hypergraph Codebases/` — 13 files, including
-`Hypergraph codebases consolidated.docx` (7 algorithms with full source) and separate
-files for `sigma_freud`, `sigma_freud_v3`, `freud_opt`, `HyperFlow64 v3`.
+**THE REAL POPULATION (enumerated 2026-12-21).** `git ls-remote --heads
+https://github.com/tig-foundation/tig-monorepo` lists every submission as a branch:
+**860 branches total, 54 of them `hypergraph/*`.** The 7-algorithm document below is a
+*sample* of that population, not the population — an earlier version of this file wrongly
+generalised from it. Read the live list before making any field-wide claim:
 
-**7 algorithms, collapsing into TWO designs:**
+```bash
+git ls-remote --heads https://github.com/tig-foundation/tig-monorepo | grep hypergraph/
+```
+
+**Families among the 54:**
+
+| family | count | members |
+| --- | --- | --- |
+| **`sigma_freud_*`** | **17** | `sigma_freud`, `_high`, `_opt`, `v2`-`v15` — **the lineage `cypher_freud` forks (`sigma_freud_v13`)** |
+| **`mica_*`** | **7** | `bityite`, `celadonite`, **`clintonite` (leader)**, `ephesite`, `inf`, `muscovite`, `xanthophyllite` |
+| **`hyper_opt_extrem_*`** | **6** | `v1, v2, v3, v6, v10, v11` |
+| **`zofogin_*`** | **5** | `v1`-`v5` |
+| `hyper_*` | 8 | `adaptive`, `advanced(_v2)`, `cluster`, `cluster_memfix`, `improved`, `opt`, `sigma_v2` |
+| singletons | 7 | `freud_opt(_v2)`, `hyperflow64_v3`, `hypeman`, `kessel_run`, `sith_lord` |
+| engines / misc | 4 | `engine_block_reheat`, `exact_round_engine`, `submission003_engine`, `multitrack_bok`, `gordian_v1`, `prom_opencode_jade_f` |
+
+**Implication:** the `sigma_freud` lineage is the **largest single family** in the
+challenge, and `cypher_freud` sits inside it. Sixteen sibling variants have been tried
+against the same base. Any novelty claim must therefore be **relative to that lineage**,
+not merely "not in the 7-algorithm sample".
+
+**The sample (still useful as worked examples of two designs):**
 
 | family | algorithms | method |
 | --- | --- | --- |
 | **annealing** | `hypeman` (leader 12-22-25) | 200 rounds simulated annealing; 3 candidate targets per node; temperature 5.0 → 0 with a final greedy phase; balance as a penalty (1000 if full, 2 if nearly full) |
 | **cluster / refine** | `hyper_advanced_v2`, `hyper_cluster`, `hyper_cluster_memfix`, `hyper_improved`, `kessel_run`, `sith_lord` | **identical six kernels**: `hyperedge_clustering` → `compute_node_preferences` → `execute_node_assignments` → `compute_refinement_moves(_batched)` → `execute_refinement_moves` → `balance_final`. Variants differ only in round count (50-110) and batching. |
 
-**CORRECTION (unsupported claim, 2026-12-21):** the claim below — "no algorithm does
-multilevel coarsening" — was inferred from **a 7-algorithm document**, NOT from the
-platform. The live algorithm list at `play.tig.foundation/challenges?challenge_id=c005`
-is **larger**, and the user reports **several entries use the same multilevel approach as
-`cypher_freud`**. That page could not be fetched (Vercel bot checkpoint; no Wayback
-snapshot; API paths unknown). **Treat the novelty assessment in section 4 as UNVERIFIED
-until the platform list is enumerated.** The 7-algorithm survey below is a *sample*, not
-the population.
-
-**No algorithm in the sample performs multilevel coarsening.** Neither family in the
-document is the literature's standard method. **This is a statement about the sample only.**
+**No algorithm in the sample performs multilevel coarsening. This is a statement about the
+sample only** — whether the wider 54 do is **UNVERIFIED** and is the next thing to check.
 
 **Note:** the leader in that document (12-22-25) is `hypeman`; the current leader is
 `mica_clintonite`. The leaderboard has moved — re-check before relying on this.
