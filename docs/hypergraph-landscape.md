@@ -191,3 +191,17 @@ scheduler, where ours is a fixed constant.
 | leaderboard | `mainnet-api.tig.foundation` |
 
 **D:\The Innovation Game\ does NOT exist** — D: is not mounted. Any note pointing there is stale.
+
+## 8. The three follow-ups from the leader's code — all closed (2026-12-21)
+
+| follow-up | verdict | why |
+| --- | --- | --- |
+| **their `move_limit` 800k** | **closed — already measured** | our audit swept `move_limit` 200k -> 1M and found it **inert**; 800k sits inside that range |
+| **their fuel-adaptive refinement scheduler** | **closed — premise checked** | our `refinement_rounds` feeds the main loop directly with no fuel term, so 2M is genuinely achieved; and 2M is the **saturation point** (5M was worse). More depth is the wrong direction, and fuel is 94% unspent anyway |
+| **their FM adaptive stop rule** | **closed — pays off at their budget, not ours** | the rule stops when `steps >= (variance/mean^2) * factor`, which matters when rounds are **scarce**. Theirs is 18,000; ours is 2,000,000 (111x), long past convergence. For us it would save fuel, not quality |
+
+**Net:** the leader's remaining advantages are a `move_limit` we measured inert, a fuel
+adaptivity we do not need, and an adaptive stop that pays off at their budget rather than
+ours. **None is a route to beating them further.** Our lead comes from the two things we
+measured on our own side: **refinement depth** (2M vs their 18k, and theirs is structurally
+capped at 400k) and **ILS iterations** (50 vs their 15).
