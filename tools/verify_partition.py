@@ -171,6 +171,100 @@ def certify(inst, pdata, neighborhoods):
                                 return 1
         print(f"N2 certified: {checked} capacity-unblocking swaps checked, none improving")
 
+    # ---- N3: 3-cycle (rotate across three parts) ----
+    # Same pruning principle: only cycles that unblock a blocked desire can help.
+    # u -> q (q full), v -> r (r full), w -> pu (pu full), with u in pu, v in q, w in r.
+    # Indexed by (part, target) so the innermost lookup is O(1) instead of O(part_size).
+    if "N3" in neighborhoods:
+        checked = 0
+        LIMIT = 20_000_000
+
+        # recompute desires if N2 did not run
+        if "N2" not in neighborhoods:
+            info = [None] * n
+            for v in range(n):
+                if sizes[part[v]] > 1:
+                    src = part[v]
+                    b = edge_contrib(inc[v], part)
+                    best = b
+                    blk = set()
+                    for dst in range(k):
+                        if dst == src:
+                            continue
+                        part[v] = dst
+                        a = edge_contrib(inc[v], part)
+                        part[v] = src
+                        if a < best:
+                            if sizes[dst] < cap:
+                                best = a
+                                blk = {dst}
+                            else:
+                                blk.add(dst)
+                        elif a == best and sizes[dst] >= cap:
+                            blk.add(dst)
+                    info[v] = (best, blk)
+
+        nodes_by_part = [[] for _ in range(k)]
+        for v in range(n):
+            nodes_by_part[part[v]].append(v)
+
+        # desire_index[p][t] = nodes in part p whose blocked desire is part t
+        desire_index = [dict() for _ in range(k)]
+        for v in range(n):
+            if info[v] is None:
+                continue
+            p = part[v]
+            for t in info[v][1]:
+                if sizes[t] >= cap:
+                    desire_index[p].setdefault(t, []).append(v)
+
+        truncated = False
+        for u in range(n):
+            if info[u] is None:
+                continue
+            pu = part[u]
+            for q in info[u][1]:
+                if sizes[q] < cap:
+                    continue
+                for v in nodes_by_part[q]:
+                    if v == u or info[v] is None:
+                        continue
+                    for r in info[v][1]:
+                        if sizes[r] < cap or r == pu:
+                            continue
+                        for w in desire_index[r].get(pu, ()):  # O(1) lookup
+                            if w == u or w == v:
+                                continue
+                            checked += 1
+                            if checked > LIMIT:
+                                truncated = True
+                                break
+                            affected = inc[u] + inc[v] + inc[w]
+                            before = edge_contrib(affected, part)
+                            part[u], part[v], part[w] = q, r, pu
+                            after = edge_contrib(affected, part)
+                            part[u], part[v], part[w] = pu, q, r
+                            if after < before:
+                                print(
+                                    f"WITNESS N3: rotate {u}({pu}->{q}), "
+                                    f"{v}({q}->{r}), {w}({r}->{pu})  "
+                                    f"conn {base} -> {base - before + after}"
+                                )
+                                return 1
+                        if truncated:
+                            break
+                    if truncated:
+                        break
+                if truncated:
+                    break
+            if truncated:
+                break
+
+        if truncated:
+            print(f"N3 PARTIAL: hit the {LIMIT} check cap after {checked}; NOT certified")
+            return 1
+        print(f"N3 certified: {checked} capacity-unblocking 3-cycles checked, none improving")
+
     print("CERTIFIED locally optimal in the stated neighborhood(s)")
     return 0
 
@@ -182,15 +276,20 @@ def main():
     inst = json.load(open(sys.argv[1]))
     pdata = json.load(open(sys.argv[2]))
     nb = sys.argv[3] if len(sys.argv) > 3 else "N1N2"
-    if nb == "N1N2":
-        nb = ["N1", "N2"]
-    elif nb == "N1":
-        nb = ["N1"]
-    elif nb == "N2":
-        nb = ["N2"]
-    else:
-        print(f"unknown neighborhood spec: {nb}")
+    specs = {
+        "N1": ["N1"],
+        "N2": ["N2"],
+        "N3": ["N3"],
+        "N1N2": ["N1", "N2"],
+        "N1N3": ["N1", "N3"],
+        "N2N3": ["N2", "N3"],
+        "N1N2N3": ["N1", "N2", "N3"],
+        "ALL": ["N1", "N2", "N3"],
+    }
+    if nb not in specs:
+        print(f"unknown neighborhood spec: {nb} (try N1, N2, N3, N1N2, N1N2N3, ALL)")
         return 2
+    nb = specs[nb]
     return certify(inst, pdata, nb)
 
 
