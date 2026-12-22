@@ -126,7 +126,58 @@ novel *to this competition* is not licensable on novelty grounds. The defensible
 is something absent from **both** the survey and the literature — and the constraint
 mismatch above is the only candidate identified so far. **Check it before claiming it.**
 
-## 5. Where the resources are
+## 6. The leader's implementation, read (2026-12-21)
+
+Files fetched via the GitHub contents API (no clone): `README.md`, `mod.rs`, `params.rs`,
+`coarsen.rs`, `fm.rs`, `ml.rs`, `ml2.rs`, `track_10k.rs`.
+
+**`mica_clintonite` and `cypher_freud` share an ancestry.** Their `help()` lists
+`ils_iterations`, `ils_quick_refine`, `post_ils_polish`, `post_refinement`, `move_limit`,
+`perturb_strength`, `swap_scale`, `tabu_tenure`, `refinement`, `effort`, `clusters` —
+**the same parameter vocabulary as ours**, and their `Effort` struct is the same five
+fields (`refine, ils, ils_quick, polish, post_balance`). Both descend from the
+`sigma_freud` line. **The leader is a cousin, not an alien design.**
+
+**Their `effort=5` defaults vs ours:**
+
+| field | leader | cypher_freud | ratio |
+| --- | --- | --- | --- |
+| **`refine`** | **18,000** | **2,000,000** | **111x** |
+| `ils` | **15** | **50** | 3.3x |
+| `ils_quick` | 180 | 70 | 0.4x |
+| `polish` | 220 | 300 | 1.4x |
+| `post_balance` | 0 | 0 | — |
+
+**Their `refinement` is clamped to 400,000 maximum** (`hp.int("refinement", 50, 400_000, …)`),
+so they **cannot reach 2M even by override** — a hard structural difference, not a default.
+Our `move_limit` (200,000) is 4x *smaller* than theirs (800,000). They also derive the
+refinement budget from **remaining fuel** (`affordable = (usable - fuel_fixed) /
+fuel_per_round`, with `fuel_fixed` 25e9 and `fuel_per_round` 4e6) — a fuel-adaptive
+scheduler, where ours is a fixed constant.
+
+**Their mechanisms, from the source:**
+- `coarsen.rs` — **within-block matching** (pair a node with one neighbour in the *same*
+  block), contract, run FM on the shrunken graph, project back. **A speed-up wrapper around
+  FM, NOT classic multilevel coarsening.** Guarded: returns `None` unless strictly better
+  AND feasible.
+- `fm.rs` — heap-based lazy FM (u128 keys packing gain/degree/node/block, stale-key
+  re-push), rollback to best prefix, **an adaptive stop rule** (stop when
+  `steps >= (variance/mean^2) * stop_factor`, warm-up `beta = ln(n)`), and a
+  **>64-pin edge skip** in the touched-set update.
+- `mod.rs` — saves a **round-robin partition before any search** (balanced by
+  construction), then only replaces it with a feasible better one. Dispatch on
+  `num_hyperedges` with per-track parameter sets.
+
+**Actionable conclusions:**
+1. **Refinement depth is our largest edge** (111x) and the axis with our biggest measured
+   gain. **The leader is structurally capped at 400k.**
+2. **Our `ils_iterations` 50 beats their 15** — measured directly.
+3. **Two of their choices are worth trying on our side:** a **larger `move_limit`**
+   (ours is inert at 200k; theirs is 800k) and a **fuel-adaptive refinement budget**.
+4. **Their FM has an adaptive stopping rule ours lacks** — the strongest candidate for an
+   *implementable* component, since it is literature-grounded and absent from our code.
+
+## 7. Where the resources are
 
 | resource | path / url |
 | --- | --- |
