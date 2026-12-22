@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** hypergraph
-* **Algorithm Name:** cypher_freud
+* **Algorithm Name:** cypher_freud_2
 * **Copyright:** 2026 Rootz (base algorithm `sigma_freud_v13`); local modifications 2026
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Rootz (`sigma_freud_v13`, on-chain `c005_a043`)
