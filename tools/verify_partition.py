@@ -108,27 +108,68 @@ def certify(inst, pdata, neighborhoods):
         print(f"N1 certified: {checked} relocations checked, none improving")
 
     # ---- N2: swap two nodes ----
+    # Pruned correctly: a swap only helps if it enables a relocation blocked by
+    # capacity. So consider pairs (u, v) where u's best move is blocked ONLY by v's
+    # part being full, and v's best move is blocked ONLY by u's part being full.
     if "N2" in neighborhoods:
         checked = 0
+
+        def best_gain_and_blockers(v):
+            """(best improvement available, set of parts that would enable it)."""
+            src = part[v]
+            b = edge_contrib(inc[v], part)
+            best = b
+            blockers = set()
+            for dst in range(k):
+                if dst == src:
+                    continue
+                part[v] = dst
+                a = edge_contrib(inc[v], part)
+                part[v] = src
+                if a < best:
+                    if sizes[dst] < cap:
+                        best = a
+                        blockers = {dst}
+                    else:
+                        blockers.add(dst)
+                elif a == best and sizes[dst] >= cap:
+                    blockers.add(dst)
+            return best, blockers
+
+        info = [None] * n
+        for v in range(n):
+            if sizes[part[v]] > 1:
+                info[v] = best_gain_and_blockers(v)
+
+        # nodes grouped by part
         nodes_by_part = [[] for _ in range(k)]
         for v in range(n):
             nodes_by_part[part[v]].append(v)
-        for a in range(k):
-            for b in range(a + 1, k):
-                for u in nodes_by_part[a]:
-                    for w in nodes_by_part[b]:
-                        checked += 1
-                        affected = set(map(id, inc[u])) | set(map(id, inc[w]))
-                        before = edge_contrib([e for e in inc[u] + inc[w]], part)
-                        pu, pw = part[u], part[w]
-                        part[u], part[w] = pw, pu
-                        after = edge_contrib([e for e in inc[u] + inc[w]], part)
-                        part[u], part[w] = pu, pw
-                        if after < before:
-                            print(f"WITNESS N2: swap {u}({pu}) <-> {w}({pw})  "
-                                  f"conn {base} -> {base - before + after}")
-                            return 1
-        print(f"N2 certified: {checked} swaps checked, none improving")
+
+        for u in range(n):
+            if info[u] is None:
+                continue
+            _, blockers = info[u]
+            if not blockers:
+                continue
+            for q in blockers:
+                if sizes[q] >= cap:          # blocked by q being full
+                    for w in nodes_by_part[q]:
+                        if info[w] is None:
+                            continue
+                        if part[u] in info[w][1]:   # w is blocked by u's part
+                            checked += 1
+                            affected = inc[u] + inc[w]
+                            before = edge_contrib(affected, part)
+                            pu, pw = part[u], part[w]
+                            part[u], part[w] = pw, pu
+                            after = edge_contrib(affected, part)
+                            part[u], part[w] = pu, pw
+                            if after < before:
+                                print(f"WITNESS N2: swap {u}({pu}) <-> {w}({pw})  "
+                                      f"conn {base} -> {base - before + after}")
+                                return 1
+        print(f"N2 certified: {checked} capacity-unblocking swaps checked, none improving")
 
     print("CERTIFIED locally optimal in the stated neighborhood(s)")
     return 0
