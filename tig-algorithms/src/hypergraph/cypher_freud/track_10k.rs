@@ -254,11 +254,14 @@ pub fn solve(
     // (gated on nfull > 1) never activated and the other candidates were discarded
     // on the strength of a 200-round prefix race. Measured on 6 nonces at 10k:
     // mean +1,566 (+0.54%), FLOOR +3,398 (+1.23%), no nonce regressed.
+    // Ring 263: 4 -> 5, with the menu's lowest resolution forced into the refined
+    // set (see the ranking below), so the answer is max(top-4 by prefix race,
+    // menu minimum) - a guaranteed non-worsening.
     let nfull: usize = hyperparameters
         .as_ref()
         .and_then(|p| p.get("nfull").and_then(|v| v.as_i64()))
         .map(|v| v.clamp(1, 8) as usize)
-        .unwrap_or(4)
+        .unwrap_or(5)
         .min(ninit);
     let n_passes = if ninit > 1 { ninit + nfull } else { 1 };
     let mut probe_results: Vec<(usize, i64)> = Vec::new();
@@ -1513,6 +1516,18 @@ pub fn solve(
         let mut r: Vec<(i64, usize)> = probe_results.iter().map(|&(i, c)| (c, i)).collect();
         r.sort();
         ranked_candidates = r.into_iter().map(|(_, i)| i).collect();
+        // Ring 263: force the menu's lowest resolution into the refined set.
+        // The short prefix race otherwise selects near-identical candidates and
+        // never picks index 0, which the clusters map shows wins 4 of 6 nonces.
+        // Swapping it to position nfull-1 keeps it inside the top-nfull without
+        // dropping any of the top-(nfull-1) the race chose.
+        if nfull > 1 {
+            if let Some(pos) = ranked_candidates.iter().position(|&i| i == 0) {
+                if pos >= nfull {
+                    ranked_candidates.swap(pos, nfull - 1);
+                }
+            }
+        }
     }
     let cand_idx = if probing {
         pass

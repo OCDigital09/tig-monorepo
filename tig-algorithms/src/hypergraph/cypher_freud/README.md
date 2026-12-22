@@ -69,12 +69,25 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > mean **+248 (+0.086%)** and floor **+274 (+0.098%)**, with all six improving and no
 > invalid solutions.
 >
-> `nfull` (1 to 8, default **4** on the 10k track; raised from 1) selects how many
+> `nfull` (1 to 8, default **5** on the 10k track; raised from 1, then 4 -> 5) selects how many
 > construction candidates are refined to completion before the best is kept. The
 > engine probes 8 candidates but previously fully refined only one, discarding the
 > rest on the strength of a short prefix race. Measured on 6 nonces at
 > n_h_edges=10000: mean **+1,566 (+0.54%)**, floor **+3,398 (+1.23%)**, no nonce
-> regressed (two identical, four improved). Fuel, measured by bisecting the budget
+> regressed (two identical, four improved).
+>
+> The candidate menu spans resolutions 4..64. The prefix race picks the top-`nfull`
+> by a short race, which favours candidates that look alike over a short run, and the
+> lowest resolution (4) was never selected. The ranking now **forces the menu's lowest
+> resolution into the refined set**, and `nfull` was raised 4 -> 5 so the extra
+> candidate displaces none of the top-4. Measured on 6 nonces: mean **+343**, floor
+> **+109**, **6/6 improved**, zero invalid. This has **two** effects - the forced
+> candidate and a five-way `best_full` selection instead of four - and the gains on
+> nonces 1, 3 and 4 are attributable to the second, not the forced candidate.
+>
+> **Superseded:** the interior-optimum sweep below was measured on the *previous*
+> candidate selection. With the forced candidate in place it no longer describes the
+> shipped code. Fuel, measured by bisecting the budget
 > at which the run exhausts: `nfull=1` completes below 1e10, `nfull=4` between 1e10
 > and 3e10 — against a platform fuel limit of 5e11, i.e. under 6%. The value is an interior optimum:
 > sweeping upward on the hardest nonce gives `nfull=4` 295,426, `nfull=6` 295,426
