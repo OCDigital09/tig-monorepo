@@ -89,3 +89,36 @@ tested so far says more work does not help.
 4.6x run time, so its default was left unchanged. The 50k/100k/200k tracks use different
 selection code (their own menus, `truncate(4)`, parabolic interpolation) and were **not
 audited** — that is the remaining gap.
+
+## The balance-constrained move set (#2) — premise weakened, not closed
+
+The idea: parts sit at cap=142 against an average of ~137 (only ~3.6% slack) while others sit
+at 98, and an earlier diagnostic counted `blocked_improving=2217` against
+`feasible_improving=0` — so improving moves are refused by the balance gate, and a
+feasibility-preserving move family (swap chains, 3-cycles) might unlock them.
+
+**Two variants were already closed by measurement before this:**
+- `group_relocate` (move a group from the thinnest part to the thickest) — benchmarked
+  **byte-identical: inert**
+- `pairable_parts=0` — **no 2-part swap helps**
+
+**A counter was added to the host move executor** (`exec_moves_mirror!`, the
+`nodes_in_part_host[target] < max_part_size` gate), counting balance-blocked moves and how
+much room exists elsewhere. Results on nonce 5:
+
+| measure | result |
+| --- | --- |
+| quality parity | **295,737 — unchanged**, so the `room_ok`/`src_ok` refactor is logic-preserving |
+| balance-blocked moves seen by the host executor | **fewer than 500** (the counter printed only every 500th, so 0 and 499 are indistinguishable) |
+
+**The discrepancy matters:** the earlier diagnostic counted **2,217** blocked improving
+moves; this counter, in a *different* move path, fires **fewer than 500 times**. So the
+2,217 came from elsewhere in the pipeline, and the premise "the host refinement is blocked
+by balance" is **weaker than stated**.
+
+**Instrument error to avoid repeating:** a progressive printer (`if b % 500 == 0`) cannot
+distinguish "zero" from "just under the modulus". **When the question is "how many", print
+the FINAL value, not a running one.**
+
+**Next step if revisited:** one build that prints the exact final count and attributes it to
+a site — not a move-set implementation on an unpinned number.
