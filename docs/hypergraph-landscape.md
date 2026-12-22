@@ -45,6 +45,20 @@ challenge, and `cypher_freud` sits inside it. Sixteen sibling variants have been
 against the same base. Any novelty claim must therefore be **relative to that lineage**,
 not merely "not in the 7-algorithm sample".
 
+**THE LEADER IS ALSO A MULTILEVEL/FM DESIGN (verified 2026-12-21).** File lists read
+through the GitHub contents API:
+
+| algorithm | files |
+| --- | --- |
+| **`mica_clintonite`** (leader) | **`coarsen.rs`**, **`fm.rs`**, **`ml.rs`**, **`ml2.rs`**, `lp.rs`, `refine.rs`, `gain.rs`, `grouped.rs`, `jet.rs`, `infer.rs`, `params.rs`, `track.rs` |
+| **`sigma_freud_v13`** (the base `cypher_freud` forks) | `hmulti.rs`, `hrefine.rs`, `hjet.rs`, `hflow.rs`, `kernels_*.cu`, `track_*.rs` |
+
+`mica_clintonite` ships **coarsening, Fiduccia-Mattheyses refinement, and two multilevel
+implementations** — the KaHyPar lineage done explicitly. **So multilevel is NOT novel to
+this challenge: the leader does it.** `cypher_freud` nonetheless beats it on all five
+tracks, so the edge is in the *implementation* (refinement operator, tuning, per-track
+handling), not the paradigm.
+
 **The sample (still useful as worked examples of two designs):**
 
 | family | algorithms | method |
@@ -96,10 +110,16 @@ lineage, plus a host-side refinement module.
 
 | claim | verdict | basis |
 | --- | --- | --- |
-| novel to the TIG competition | **UNVERIFIED** | the 7-algorithm sample shows no coarsening, but the platform list is larger and the user reports several entries use multilevel. **Not established either way.** |
-| novel to the field | **false** | it is the canonical method; KaHyPar is state of the art |
-| novel to the GPU setting | **false** | gHyPart (2025), arXiv 2605.20497 (2026) |
+| novel to the TIG competition | **FALSE** | the leader `mica_clintonite` ships `coarsen.rs` + `fm.rs` + `ml.rs`/`ml2.rs` — multilevel/FM explicitly |
+| novel to the field | **FALSE** | it is the canonical method; KaHyPar is state of the art |
+| novel to the GPU setting | **FALSE** | gHyPart (2025), arXiv 2605.20497 (2026) |
 | novel in the *constraint set* | **UNVERIFIED** | those papers constrain "distinct inbound hyperedges per partition"; TIG bounds part size. If that difference is real the published work may not cover the TIG formulation — **unverified.** |
+
+**So the paradigm is closed as a novelty source: multilevel/FM is used by the leader, by
+the literature, and by the `sigma_freud` lineage `cypher_freud` belongs to.** A defensible
+component must be **inside** the design — a refinement operator, a scheduling or budget
+policy, a per-track adaptation — not the design itself. That is also where the measured
+wins came from (`nfull`, `ils_iterations`, `href`).
 
 **Consequence for the "novel licensable component" objective:** a component that is only
 novel *to this competition* is not licensable on novelty grounds. The defensible target
