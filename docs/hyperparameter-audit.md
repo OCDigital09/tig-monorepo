@@ -143,3 +143,24 @@ single-nonce lead this session either shrank or reversed at 6); +162 is marginal
 is 3.6x; and the mechanism differs from the one being ported, so the 10k result does not
 justify it. This is also consistent with the earlier finding that `nfull=4` regressed on
 20k - it does not contradict it.
+
+## Forced-candidate diversity on 100k/200k (cost measured, NOT attempted)
+
+The 10k forced-candidate change was considered for 100k and 200k. Two findings closed it
+before any patch:
+
+1. **Cost.** A 100k nonce at the shipped default takes **725s (12.1 min)**. A six-nonce
+   validation is therefore **~2.4 hours per arm**, and a two-arm comparison ~5 hours. 200k
+   is larger (its run did not complete in the same job).
+2. **The code is not the same.** 100k has a menu but **no `clusters` and no `nfull`**
+   hyperparameter, so the change cannot be tested by override. Its selection is
+   `optimistic`-filtered, sorted, then `truncate(4)`, with `best_c = alive.first()` - the
+   top of a screen, not a prefix race. Forcing `menu[0]` in would be a different edit with
+   a different justification, and the filter exists precisely to keep candidates that could
+   still win.
+
+Against that: the 20k result showed the forced candidate **hurts on its own** (-1,915 /
+-436) and only recovers a marginal +162 at 3.6x cost. 100k/200k are *further* from 10k, not
+closer, and 10k is the smallest instance - where the change worked.
+
+**Not attempted.** Recorded so the cost and the code difference are not rediscovered.
