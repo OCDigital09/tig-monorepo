@@ -53,6 +53,25 @@ Two unrelated knobs (`ils_quick_refine=700` and `probe_rounds=50000`) both land 
 **295,219** — an alternative basin that is reachable but **worse** than shipped. Evidence
 that the landscape has structure, not that it has headroom.
 
+## `href` on the larger tracks (measured, NOT shipped)
+
+`href` was also measured on 100k and 200k, which default it to 0 like 50k did. It is
+**positive on every nonce but roughly a tenth the size** of the 50k effect:
+
+| track | nonces | delta | shipped |
+| --- | --- | --- | --- |
+| 50k | 6/6 | mean +289 (+0.101%), floor +186 (+0.067%) | **yes** |
+| 100k | 4/4 | +55, +82, +54, +11 (mean +50.5, +0.017%) | **no** |
+| 200k | 1/1 | +52 (+0.018%) | **no** |
+
+**Not shipped, for two reasons.** The gain is small enough to sit near the commit gate,
+and the wall-clock evidence is untrustworthy: the 200k `href=0` arm took **5662s (94 min)**
+where every other arm took 255-602s. It is not known whether enabling `href` on the
+larger tracks risks that slow path, and a 0.017% gain does not justify shipping against
+an unexplained 94-minute outlier. The effect shrinks with instance size because the
+tracks' own multi-level and FM refinement scales with them, leaving the host pass
+proportionally less to resolve.
+
 ## Fuel budget
 
 The platform fuel limit is **5e11 (500 billion) for all TIG challenges**. Measured usage
