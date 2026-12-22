@@ -69,6 +69,13 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > mean **+248 (+0.086%)** and floor **+274 (+0.098%)**, with all six improving and no
 > invalid solutions.
 >
+> **On the 20k track the same raise also validates** (6 -> 50): mean **+155 (+0.055%)**,
+> floor **+390 (+0.147%)**, 6/6 improving, zero invalid. **On 50k it is exactly inert**
+> (290,243 -> 290,243), so the 20k result does **not** generalise to every track — the
+> tracks' host configurations differ, and the same knob has different reach in each.
+> 100k and 200k also sit at 6 and 1 respectively, but their ILS lives inside the host
+> refinement, which is off (`href=0`) on both, so it is unreachable there.
+>
 > `nfull` (1 to 8, default **5** on the 10k track; raised from 1, then 4 -> 5) selects how many
 > construction candidates are refined to completion before the best is kept. The
 > engine probes 8 candidates but previously fully refined only one, discarding the
