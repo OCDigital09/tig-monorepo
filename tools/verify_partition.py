@@ -58,6 +58,20 @@ def edge_contrib(edges_of_node, part):
 
 
 def certify(inst, pdata, neighborhoods):
+    # ---- PRECONDITION: the cycle neighborhoods are only sound if N1 ran ----
+    # N2/N3/N4 all prune on "only cycles that unblock a blocked desire can help",
+    # which ASSUMES every node already sits at its best part (i.e. N1 is exhausted).
+    # If N1 did not run, a partition with no full parts yields ZERO blocked desires,
+    # so zero cycles are checked, and the tool reports "certified" for a partition
+    # that N1 would reject outright. Require N1 rather than emit a meaningless pass.
+    if any(x in neighborhoods for x in ("N2", "N3", "N4")) and "N1" not in neighborhoods:
+        print(
+            "REFUSING: N2/N3/N4 prune on blocked desires, which assumes N1 is exhausted.\n"
+            "Run N1 first (use N1N2N3, N1N2N3N4 or ALL). A run without N1 can report\n"
+            "'certified' after checking zero moves."
+        )
+        return 2
+
     edges = [tuple(e) for e in inst["edges"]]
     part = list(pdata["part"])
     k = inst["num_parts"]
@@ -265,6 +279,110 @@ def certify(inst, pdata, neighborhoods):
             return 1
         print(f"N3 certified: {checked} capacity-unblocking 3-cycles checked, none improving")
 
+    # ---- N4: 4-cycle (rotate across four parts) ----
+    # Same pruning principle, one level deeper: u -> q (q full), v -> r (r full),
+    # w -> s (s full), x -> pu (pu full), with u in pu, v in q, w in r, x in s.
+    # N3 covered 3-cycles of blocked desires; this covers 4-cycles.
+    if "N4" in neighborhoods:
+        checked = 0
+        LIMIT = 20_000_000
+
+        # recompute desires if neither N2 nor N3 ran (they compute the same info)
+        if "N2" not in neighborhoods and "N3" not in neighborhoods:
+            info = [None] * n
+            for v in range(n):
+                if sizes[part[v]] > 1:
+                    src = part[v]
+                    b = edge_contrib(inc[v], part)
+                    best = b
+                    blk = set()
+                    for dst in range(k):
+                        if dst == src:
+                            continue
+                        part[v] = dst
+                        a = edge_contrib(inc[v], part)
+                        part[v] = src
+                        if a < best:
+                            if sizes[dst] < cap:
+                                best = a
+                                blk = {dst}
+                            else:
+                                blk.add(dst)
+                        elif a == best and sizes[dst] >= cap:
+                            blk.add(dst)
+                    info[v] = (best, blk)
+
+        nodes_by_part = [[] for _ in range(k)]
+        for v in range(n):
+            nodes_by_part[part[v]].append(v)
+
+        desire_index = [dict() for _ in range(k)]
+        for v in range(n):
+            if info[v] is None:
+                continue
+            p = part[v]
+            for t in info[v][1]:
+                if sizes[t] >= cap:
+                    desire_index[p].setdefault(t, []).append(v)
+
+        truncated = False
+        for u in range(n):
+            if info[u] is None:
+                continue
+            pu = part[u]
+            for q in info[u][1]:
+                if sizes[q] < cap:
+                    continue
+                for v in nodes_by_part[q]:
+                    if v == u or info[v] is None:
+                        continue
+                    for r in info[v][1]:
+                        if sizes[r] < cap or r == pu or r == q:
+                            continue
+                        for w in nodes_by_part[r]:
+                            if w == u or w == v or info[w] is None:
+                                continue
+                            for s in info[w][1]:
+                                if sizes[s] < cap or s == pu or s == q or s == r:
+                                    continue
+                                for x in desire_index[s].get(pu, ()):  # O(1) lookup
+                                    if x == u or x == v or x == w:
+                                        continue
+                                    checked += 1
+                                    if checked > LIMIT:
+                                        truncated = True
+                                        break
+                                    affected = inc[u] + inc[v] + inc[w] + inc[x]
+                                    before = edge_contrib(affected, part)
+                                    part[u], part[v], part[w], part[x] = q, r, s, pu
+                                    after = edge_contrib(affected, part)
+                                    part[u], part[v], part[w], part[x] = pu, q, r, s
+                                    if after < before:
+                                        print(
+                                            f"WITNESS N4: rotate {u}({pu}->{q}), "
+                                            f"{v}({q}->{r}), {w}({r}->{s}), "
+                                            f"{x}({s}->{pu})  "
+                                            f"conn {base} -> {base - before + after}"
+                                        )
+                                        return 1
+                                if truncated:
+                                    break
+                            if truncated:
+                                break
+                        if truncated:
+                            break
+                    if truncated:
+                        break
+                if truncated:
+                    break
+            if truncated:
+                break
+
+        if truncated:
+            print(f"N4 PARTIAL: hit the {LIMIT} check cap after {checked}; NOT certified")
+            return 1
+        print(f"N4 certified: {checked} capacity-unblocking 4-cycles checked, none improving")
+
     print("CERTIFIED locally optimal in the stated neighborhood(s)")
     return 0
 
@@ -280,14 +398,16 @@ def main():
         "N1": ["N1"],
         "N2": ["N2"],
         "N3": ["N3"],
+        "N4": ["N4"],
         "N1N2": ["N1", "N2"],
         "N1N3": ["N1", "N3"],
         "N2N3": ["N2", "N3"],
         "N1N2N3": ["N1", "N2", "N3"],
-        "ALL": ["N1", "N2", "N3"],
+        "N1N2N3N4": ["N1", "N2", "N3", "N4"],
+        "ALL": ["N1", "N2", "N3", "N4"],
     }
     if nb not in specs:
-        print(f"unknown neighborhood spec: {nb} (try N1, N2, N3, N1N2, N1N2N3, ALL)")
+        print(f"unknown neighborhood spec: {nb} (try N1, N2, N3, N4, N1N2, N1N2N3, ALL)")
         return 2
     nb = specs[nb]
     return certify(inst, pdata, nb)
