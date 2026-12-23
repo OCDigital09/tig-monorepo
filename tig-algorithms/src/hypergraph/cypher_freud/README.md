@@ -3,7 +3,7 @@
 ## Submission Details
 
 * **Challenge Name:** hypergraph
-* **Algorithm Name:** cypher_freud_4
+* **Algorithm Name:** cypher_freud_5
 * **Copyright:** 2026 Rootz (base algorithm `sigma_freud_v13`); local modifications 2026
 * **Identity of Submitter:** FiveStacks
 * **Identity of Creator of Algorithmic Method:** Rootz (`sigma_freud_v13`, on-chain `c005_a043`)
@@ -76,17 +76,25 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > 100k and 200k also sit at 6 and 1 respectively, but their ILS lives inside the host
 > refinement, which is off (`href=0`) on both, so it is unreachable there.
 >
-> `refinement` (default **5,000,000** on the 20k track; raised from 2,000,000) is the
-> per-candidate refinement step budget. **The 2M value was tuned on the 10k track and
-> copied to every other track, where it is wrong in both directions**: on 10k, raising
-> 2M -> 5M is *worse*; on 20k it is better. Measured on 6 nonces at n_h_edges=20000:
-> mean **+720 (+0.257%)**, floor **+1,309 (+0.492%)**, five nonces improved, one
-> byte-identical (the search had already converged there), zero regressions, zero
-> invalid. This is the second-largest change in the solver after `nfull`.
+> `refinement` (default **5,000,000** on the 20k and 50k tracks; raised from 2,000,000)
+> is the per-candidate refinement step budget. **The 2M value was tuned on the 10k track
+> and copied to every other track, where it is wrong in both directions**: on 10k,
+> raising 2M -> 5M is *worse*; on 20k and 50k it is better. Measured at
+> n_h_edges=20000 on 6 nonces: mean **+720 (+0.257%)**, floor **+1,309 (+0.492%)**,
+> five nonces improved, one byte-identical (already converged), zero regressions.
+> On 50k, measured on 3 nonces (the remaining three were cut short by an environment
+> fault): **+405 / +6,438 / +287**, no regressions - the middle nonce is the floor,
+> so the floor gains **+2.32%**, the largest single gain in the solver.
 >
-> **Fuel-checked at the real budget:** both settings were re-run at `--fuel 500e9` and
-> the results are **bit-identical** to the 5e12 runs, so the solver does not approach
-> the 500B cap and no shipped change depends on headroom that does not exist.
+> The marginal value of refinement is **highly nonce-dependent**: on 20k one nonce is
+> byte-identical and another gains +2,078; on 50k one gains +0.14% and the floor gains
+> +2.32%. The search converges at a different point on each nonce, so the mean is a
+> weak summary and the floor - which is what the benchmarker aggregates - is the number
+> that matters.
+>
+> **Fuel-checked at the real budget:** re-run at `--fuel 500e9` the results are
+> **bit-identical** to the 5e12 runs, so the solver does not approach the 500B cap and
+> no shipped change depends on headroom that does not exist.
 >
 > `nfull` (1 to 8, default **5** on the 10k track; raised from 1, then 4 -> 5) selects how many
 > construction candidates are refined to completion before the best is kept. The

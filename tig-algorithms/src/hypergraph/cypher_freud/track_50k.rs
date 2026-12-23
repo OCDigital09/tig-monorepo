@@ -171,7 +171,7 @@ pub fn solve(
         .unwrap_or(5);
 
     let (base_refine, base_ils, base_ils_quick, base_polish, base_post_balance) = match effort {
-        5 => (2000000, 6, 70, 0, 0),
+        5 => (5000000, 6, 70, 0, 0),
         4 => (6000, 5, 60, 200, 0),
         3 => (4000, 5, 50, 150, 64),
         2 => (2000, 5, 50, 100, 64),
