@@ -82,9 +82,12 @@ Differential probe confirming the parameter reaches the solve: `effort=0` → 24
 > raising 2M -> 5M is *worse*; on 20k and 50k it is better. Measured at
 > n_h_edges=20000 on 6 nonces: mean **+720 (+0.257%)**, floor **+1,309 (+0.492%)**,
 > five nonces improved, one byte-identical (already converged), zero regressions.
-> On 50k, measured on 3 nonces (the remaining three were cut short by an environment
-> fault): **+405 / +6,438 / +287**, no regressions - the middle nonce is the floor,
-> so the floor gains **+2.32%**, the largest single gain in the solver.
+> On 50k, measured on **6 nonces** (validated in two passes after an environment fault
+> truncated the first): **+405 / +6,438 / +287 / +733 / +496 / +684**, mean **+1,174
+> (+0.411%)**, floor **+6,438 (+2.32%)**, six for six improved, zero regressions. **This
+> is the strongest single result in the solver**, and the effect **grows** with instance
+> size (10k: raising it is worse; 20k: +0.49% floor; 50k: +2.32% floor) - the opposite
+> of what an early three-track trend suggested.
 >
 > The marginal value of refinement is **highly nonce-dependent**: on 20k one nonce is
 > byte-identical and another gains +2,078; on 50k one gains +0.14% and the floor gains
