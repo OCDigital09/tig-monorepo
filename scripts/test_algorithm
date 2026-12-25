@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import contextlib
 import json
 import os
 import platform
@@ -147,7 +148,15 @@ f"""Library not found at {so_path}:
             print("\n")
 
     def run_tig_runtime(nonce):
-        with tempfile.TemporaryDirectory() as temp_dir:
+        # KEEP_SOLUTIONS=<dir> keeps each nonce's solution json for offline analysis
+        # (probes over the incumbent). Default behaviour is unchanged: a TemporaryDirectory.
+        _keep = os.environ.get("KEEP_SOLUTIONS")
+        if _keep:
+            os.makedirs(_keep, exist_ok=True)
+            _ctx = contextlib.nullcontext(_keep)
+        else:
+            _ctx = tempfile.TemporaryDirectory()
+        with _ctx as temp_dir:
             cmd = [
                 args.tig_runtime_path,
                 json.dumps(settings, separators=(',',':')),
