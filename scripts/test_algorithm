@@ -112,6 +112,9 @@ f"""Library not found at {so_path}:
     results = {}
     def print_results():
         start = now()
+        _stall_limit = int(os.environ.get("BENCH_STALL_TIMEOUT", "600"))
+        _last_done = -1
+        _last_change = now()
         while True:
             time.sleep(0.5)
             num_processing, num_finished, num_invalid = 0, 0, 0
@@ -128,6 +131,18 @@ f"""Library not found at {so_path}:
             elapsed = (now() - start) / 1000
             avg_quality = (total_quality // num_finished) if num_finished > 0 else 0
             out = f"#processing: {num_processing}, #finished: {num_finished}, #invalid: {num_invalid}, elapsed: {elapsed:.2f}s, avg_quality: {avg_quality:,}       "
+            # Stall guard: a wedged nonce never finishes, so the runner would sit here
+            # indefinitely (observed: 48 min at #processing 1, avg_quality 0). Fail
+            # loudly instead. Reset the clock whenever the finished count advances.
+            if (num_finished + num_invalid) != _last_done:
+                _last_done = num_finished + num_invalid
+                _last_change = now()
+            elif (now() - _last_change) / 1000 > _stall_limit:
+                print(out)
+                print(f"\nSTALLED: no nonce completed in {_stall_limit}s "
+                      f"(#processing {num_processing}, avg_quality {avg_quality:,}). "
+                      f"Treat as a failed run, not a slow one.")
+                sys.exit(3)
             if args.verbose:
                 print(out)
             else:
