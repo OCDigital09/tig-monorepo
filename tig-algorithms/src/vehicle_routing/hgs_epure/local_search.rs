@@ -3642,6 +3642,11 @@ impl LocalSearch {
             && (self.params.max_credit_deterioration as i64) < COST_CAP;
         self.loop_order_nodes.shuffle(rng);
         while improved || loop_id < 2 {
+            // (ils) BOUNDED sweep: the ILS needs a local improver, not a convergence engine.
+            // 0 = unbounded (stock behaviour, bit-identical).
+            if self.params.ls_max_sweeps > 0 && loop_id >= self.params.ls_max_sweeps {
+                break;
+            }
             improved = false;
             loop_id += 1;
             if loop_id == 2 {

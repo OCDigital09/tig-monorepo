@@ -104,6 +104,81 @@ pub struct Params {
         /// 2/5 to 3/5 qualifying nonces. 0 = OFF (bit-identical stock).
         #[serde(default)]
         pub decomp_k_cycle: usize,
+        /// (ep25) LAHC history length: 0 = OFF (stock strict hill-climb, bit-identical).
+        /// When > 0, the master accepts a candidate that beats the cost recorded this many phases
+        /// ago (Late Acceptance Hill-Climbing, Burke & Bykov 2017), making uphill steps reachable.
+        /// A separate monotone best is what gets saved and returned, so this can waste fuel but
+        /// can never lose quality. Ported from PyVRP, the DIMACS VRPTW challenge winner.
+        #[serde(default)]
+        pub master_lahc: usize,
+        /// (probe) LAHC decision trace: emit one LAHCTRACE line per acceptance decision carrying
+        /// candidate cost, incumbent cost, the late-acceptance threshold, whether the step was
+        /// accepted and whether it was UPHILL. 0 = OFF.
+        #[serde(default)]
+        pub lahc_trace: usize,
+        /// (ep26) RUIN probability per phase, in permille: relocate random customers between routes
+        /// to produce a base that can be WORSE than the incumbent, which the rebuild then repairs.
+        /// This is the perturbation PyVRP's ILS opens with and which our pure-refiner rebuild lacks.
+        /// 0 = OFF (bit-identical stock).
+        #[serde(default)]
+        pub master_ruin_permille: usize,
+        /// (ep26) How many customers to relocate per ruin. 0 = auto (5% of clients).
+        #[serde(default)]
+        pub master_ruin_k: usize,
+        /// (ep27) STRUCTURE-CHANGING destroy: dissolve this many whole routes per phase and push
+        /// their clients into other routes. The route COUNT permanently drops, so a cluster-wise
+        /// repair cannot undo it - unlike a customer shuffle, which the repair returned to the
+        /// incumbent exactly. Requires master_ruin_permille > 0 for the trigger probability.
+        /// 0 = OFF (bit-identical stock).
+        #[serde(default)]
+        pub master_ruin_merge: usize,
+        /// (ep28) UNSEEDED RECONSTRUCTION probability per phase, in permille: rebuild the whole
+        /// solution from scratch with the constructive heuristic, NOT seeded from the incumbent's
+        /// routes. Every progressive candidate is <= its base by construction (each rebuilt cluster
+        /// is no worse than its own seed), so an unseeded candidate is the only way to produce a
+        /// worse-than-incumbent step and make LAHC live. 0 = OFF (bit-identical stock).
+        #[serde(default)]
+        pub master_unseeded_permille: usize,
+        /// (ils) SOLVER MODE: 0 = stock hgs_epure (bit-identical), >0 = the separated-engine ILS
+        /// skeleton in ils.rs (destroy + greedy repair + bounded LS + LAHC). See
+        /// references/new-solver-design.md.
+        #[serde(default)]
+        pub ils_mode: usize,
+        /// (ils) iteration cap
+        #[serde(default)]
+        pub ils_max_iters: usize,
+        /// (ils) DESTROY size: customers removed per iteration
+        #[serde(default)]
+        pub ils_destroy_k: usize,
+        /// (ils) LAHC history length L
+        #[serde(default)]
+        pub ils_lahc: usize,
+        /// (ils) restart after this many non-improving iterations (0 = never)
+        #[serde(default)]
+        pub ils_restart_after: usize,
+        /// (ils) BOUNDED local search: cap the number of improvement sweeps the LS runs. 0 = unbounded
+        /// (stock, runs to convergence). The ILS needs a local improver, not a convergence engine -
+        /// at full budget the unbounded LS made each iteration so expensive that a run could not
+        /// finish (75k iterations x a full LS).
+        #[serde(default)]
+        pub ls_max_sweeps: usize,
+        /// (ils) per-phase timing: emit PHASESUM (destroy/repair/ls/eval/other/total ms)
+        #[serde(default)]
+        pub ils_phase_trace: usize,
+        /// (ils) repair instrumentation: emit REPAIRTRACE per call + REPAIRSUM at the end
+        #[serde(default)]
+        pub ils_repair_trace: usize,
+        /// (ils) REGRET-k repair: place the customer whose best position is most better than its
+        /// k-th best. 1 = cheapest-first order.
+        #[serde(default)]
+        pub ils_regret: usize,
+        /// (ils) granular neighbourhood size for the repair's candidate positions
+        #[serde(default)]
+        pub ils_knn: usize,
+        /// (ils) 1 = use the Stopping give-up layer (calibrated to hgs_epure's phase profile, so it
+        /// fires immediately on a from-scratch start). 0 = budget-bound only. Default 0.
+        #[serde(default)]
+        pub ils_use_stopping: usize,
         /// SREX route-count unlock: probability of dropping EXTRA p1 routes
         /// beyond the select-count so the child can have FEWER routes than
         /// p1 (the merged-route structure stock SREX cannot emit).
@@ -310,6 +385,23 @@ impl Params {
                         fuel_idle_gate: 0.0,
                         seed_salt: 0,
                         decomp_k_cycle: 0,
+                        master_lahc: 0,
+                        lahc_trace: 0,
+                        master_ruin_permille: 0,
+                        master_ruin_k: 0,
+                        master_ruin_merge: 0,
+                        master_unseeded_permille: 0,
+                        ils_mode: 0,
+                        ils_max_iters: 100000,
+                        ils_destroy_k: 25,
+                        ils_lahc: 50,
+                        ils_restart_after: 0,
+                        ls_max_sweeps: 0,
+                        ils_phase_trace: 0,
+                        ils_repair_trace: 0,
+                        ils_regret: 1,
+                        ils_knn: 20,
+                        ils_use_stopping: 0,
                         p_merge: 0.0,
                         route_elim_permille: 0,
         }

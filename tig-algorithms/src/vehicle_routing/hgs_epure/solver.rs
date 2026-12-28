@@ -1,3 +1,4 @@
+use super::ils;
 use super::genetic::Genetic;
 use super::loader_tig::TigLoader;
 use super::params::Params;
@@ -19,6 +20,9 @@ impl Solver {
         save_solution: Option<&dyn Fn(&Solution) -> Result<()>>,
         stopping: Option<Stopping>,
     ) -> Result<Option<Solution>> {
+        if params.ils_mode > 0 {
+            return ils::solve_ils(data, params, hyperparameters, save_solution, stopping);
+        }
         if params.decomp_nb_phases > 0 {
             return reverse_mode::solve_reversed_mode(data, params, hyperparameters, save_solution, stopping);
         }

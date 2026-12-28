@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 mod compression;
 mod constructive;
 mod genetic;
+mod ils;
 mod individual;
 mod loader_tig;
 mod local_search;

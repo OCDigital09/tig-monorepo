@@ -1,3 +1,4 @@
+use rand::Rng;
 use super::constructive::Constructive;
 use super::genetic::{canonical_routes, Genetic, MIN_FRESH_STARTS, REPAIR_FACTORS};
 use super::individual::Individual;
@@ -397,18 +398,68 @@ struct MasterState {
     ind: Individual,
 }
 
-fn promote_if_improved(
+/// Late Acceptance Hill-Climbing (Burke & Bykov 2017, EJOR), the acceptance rule used by PyVRP —
+/// the solver that won the DIMACS 12th Implementation Challenge VRPTW track. Instead of requiring a
+/// strict improvement over the CURRENT solution, a candidate is accepted when it beats the cost
+/// recorded `L` phases ago (`L = params.master_lahc`, 0 = OFF -> exact stock behaviour).
+///
+/// Why: our master is otherwise a strict hill-climb and its rebuild is PROGRESSIVE (it keeps every
+/// already-optimised cluster and replaces only the current one), so a candidate can never be worse
+/// than its seed and the incumbent provably cannot move uphill (a 500x probe of master_accept_permille
+/// was byte-identical). LAHC makes uphill steps reachable by construction.
+///
+/// SAFETY: `best` is a separately-tracked monotone minimum and is the only state that is ever SAVED
+/// or RETURNED, so LAHC can waste fuel but can never lose quality relative to stock.
+fn promote_lahc(
     save_solution: Option<&dyn Fn(&Solution) -> Result<()>>,
+    params: &Params,
     incumbent: &mut MasterState,
+    best: &mut MasterState,
+    lah: &mut Vec<i64>,
+    lah_phase_written: &mut usize,
+    phase_idx: usize,
     candidate_routes: &[Vec<usize>],
     candidate_ind: &Individual,
 ) {
-    if candidate_ind.cost < incumbent.ind.cost {
+    let cand = candidate_ind.cost as i64;
+    let slot = if lah.is_empty() { 0 } else { phase_idx % lah.len() };
+    let threshold = if lah.is_empty() { i64::MAX } else { lah[slot] };
+    let incumbent_cost = incumbent.ind.cost as i64;
+    let best_before = best.ind.cost as i64;
+    let accept = if lah.is_empty() {
+        // stock behaviour: strict hill-climb
+        cand < incumbent.ind.cost as i64
+    } else {
+        // late acceptance: accept if better than the current solution OR better than L phases ago
+        cand < incumbent.ind.cost as i64 || cand < threshold
+    };
+    if accept {
         incumbent.routes = candidate_routes.to_vec();
         incumbent.ind = candidate_ind.clone();
+    }
+    // (probe) LAHC decision trace: is an uphill step actually being taken, and what does it cost?
+    if params.lahc_trace > 0 {
+        let uphill = cand > incumbent_cost;
+        eprintln!(
+            "LAHCTRACE phase={} cand={} incumbent={} threshold={} accept={} uphill={} delta_vs_inc={} best_before={} best_after={}",
+            phase_idx, cand, incumbent_cost, threshold, accept as u8, uphill as u8,
+            cand - incumbent_cost, best_before, best.ind.cost as i64
+        );
+    }
+    // LAHC buffer advance: ONCE PER ITERATION (phase), never per decision. Writing it on every
+    // call makes the buffer track the incumbent, so threshold==incumbent and late acceptance
+    // degenerates to strict hill-climbing. Track the last phase we wrote and only advance on change.
+    if !lah.is_empty() && phase_idx != *lah_phase_written {
+        lah[slot] = incumbent.ind.cost as i64;
+        *lah_phase_written = phase_idx;
+    }
+    // monotone best: the only state that is saved/returned
+    if cand < best.ind.cost as i64 {
+        best.routes = candidate_routes.to_vec();
+        best.ind = candidate_ind.clone();
         if let Some(save) = save_solution {
             let _ = save(&Solution {
-                routes: incumbent.routes.clone(),
+                routes: best.routes.clone(),
             });
         }
     }
@@ -537,6 +588,17 @@ pub(super) fn solve_reversed_mode(
     let mut eff_stop_counter = 0usize;
     let eff_active =
         params.eff_stop_threshold > 0 && params.eff_stop_stretch > 0;
+    // LAHC state: a monotone best (saved/returned) plus the late-acceptance cost history.
+    let mut best = MasterState {
+        routes: incumbent.routes.clone(),
+        ind: incumbent.ind.clone(),
+    };
+    let mut lahc_phase_written: usize = usize::MAX;
+    let mut lahc_hist: Vec<i64> = if params.master_lahc > 0 {
+        vec![incumbent.ind.cost as i64; params.master_lahc]
+    } else {
+        Vec::new()
+    };
     while phase_idx < exploration_schedule.len() {
         let sub_exploration_level = exploration_schedule[phase_idx];
         let spent = fuel_start.saturating_sub(fuel_left());
@@ -586,7 +648,85 @@ pub(super) fn solve_reversed_mode(
                 {
                     break;
                 }
-        let phase_base_routes = incumbent.routes.clone();
+        let mut phase_base_routes = incumbent.routes.clone();
+        // (ep26 ruin) Deliberate destruction, the step our architecture lacked: relocate K random
+        // customers into random positions of OTHER routes. The rebuild then repairs this, and the
+        // repaired candidate can be WORSE than the incumbent - which is the precondition LAHC needs
+        // in order to do anything (measured: without a ruin, 0 uphill accepts in 213 decisions).
+        // 0 = OFF (bit-identical stock).
+        if params.master_ruin_permille > 0
+            && rng.gen_ratio(params.master_ruin_permille.min(1000) as u32, 1000)
+            && phase_base_routes.len() >= 2
+        {
+            let n_clients: usize = phase_base_routes
+                .iter()
+                .map(|r| r.len().saturating_sub(2))
+                .sum();
+            let k_ruin = if params.master_ruin_k > 0 {
+                params.master_ruin_k
+            } else {
+                (n_clients / 20).max(1)
+            };
+            for _ in 0..k_ruin {
+                // pick a donor route with at least one client
+                let n_r = phase_base_routes.len();
+                let donor = rng.gen_range(0..n_r);
+                if phase_base_routes[donor].len() <= 2 {
+                    continue;
+                }
+                let last = phase_base_routes[donor].len() - 2; // index of the final client
+                let pos = rng.gen_range(1..=last);
+                let victim = phase_base_routes[donor][pos];
+                phase_base_routes[donor].remove(pos);
+                // insert into a different route at a random interior position
+                let mut dest = rng.gen_range(0..n_r);
+                if dest == donor {
+                    dest = (dest + 1) % n_r;
+                }
+                let dlen = phase_base_routes[dest].len();
+                let ipos = if dlen <= 1 { 1 } else { rng.gen_range(1..dlen) };
+                phase_base_routes[dest].insert(ipos, victim);
+            }
+            // drop any route left with no clients (the depot pair alone)
+            phase_base_routes.retain(|r| r.len() > 2);
+            if params.lahc_trace > 0 {
+                eprintln!("RUINTRACE phase={} ruined_k={} routes_after={}", phase_idx, k_ruin, phase_base_routes.len());
+            }
+        }
+
+        // (ep27 structure-destroy) Dissolve whole routes and push their clients into other routes.
+        // The route count permanently drops, so a cluster-wise repair cannot undo it - unlike the
+        // customer shuffle above, which the repair returned to the incumbent exactly.
+        if params.master_ruin_merge > 0
+            && rng.gen_ratio(params.master_ruin_permille.min(1000).max(1) as u32, 1000)
+            && phase_base_routes.len() > params.master_ruin_merge + 1
+        {
+            for _ in 0..params.master_ruin_merge {
+                if phase_base_routes.len() < 3 {
+                    break;
+                }
+                // pick the donor route with the FEWEST clients (cheapest to dissolve)
+                let donor = (0..phase_base_routes.len())
+                    .min_by_key(|&i| phase_base_routes[i].len())
+                    .unwrap_or(0);
+                let clients: Vec<usize> = phase_base_routes[donor][1..phase_base_routes[donor].len().saturating_sub(1)].to_vec();
+                phase_base_routes.remove(donor);
+                if clients.is_empty() || phase_base_routes.is_empty() {
+                    continue;
+                }
+                // push each client into a random remaining route at a random interior position
+                for c in clients {
+                    let n_r = phase_base_routes.len();
+                    let dest = rng.gen_range(0..n_r);
+                    let dlen = phase_base_routes[dest].len();
+                    let ipos = if dlen <= 1 { 1 } else { rng.gen_range(1..dlen) };
+                    phase_base_routes[dest].insert(ipos, c);
+                }
+            }
+            if params.lahc_trace > 0 {
+                eprintln!("MERGEDESTROY phase={} routes_after={}", phase_idx, phase_base_routes.len());
+            }
+        }
         let k_base = ((data_arc.nb_nodes as f64) / (params.decomp_target_size as f64)).round() as usize;
         // (ep24 kcycle) Partition diversification. The master rebuild is PROGRESSIVE and its accept
         // path is a strict hill-climb, so the incumbent cannot move and every later phase re-clusters
@@ -745,12 +885,46 @@ pub(super) fn solve_reversed_mode(
                 &params,
                 progressive_master_routes.clone(),
             );
-            promote_if_improved(
+            promote_lahc(
                 save_solution,
+                &params,
                 &mut incumbent,
+                &mut best,
+                &mut lahc_hist,
+                &mut lahc_phase_written,
+                phase_idx,
                 &progressive_master_routes,
                 &progressive_master_ind,
             );
+        }
+
+        // (ep28 unseeded reconstruction) A candidate that is NOT derived from the incumbent: rebuild
+        // the whole solution from scratch with the constructive heuristic over the full customer set.
+        // Every progressive candidate above is assembled as (rebuilt clusters)+(base for the rest)
+        // and each rebuilt cluster is no worse than its OWN SEED, so the assembly is <= its base
+        // structurally - which is why uphill_accepts was 0 in every prior test (5973 decisions with
+        // the engine bounded AND the solution ruined). A candidate not seeded from the incumbent is
+        // the only path to a worse-than-incumbent step, and therefore the only thing that can make
+        // LAHC live. 0 = OFF (bit-identical stock).
+        if params.master_unseeded_permille > 0
+            && rng.gen_ratio(params.master_unseeded_permille.min(1000) as u32, 1000)
+        {
+            let fresh_routes = Constructive::build_routes(data_arc.as_ref(), &mut rng, true);
+            if !fresh_routes.is_empty() {
+                let fresh_ind =
+                    Individual::new_from_routes(data_arc.as_ref(), &params, fresh_routes.clone());
+                promote_lahc(
+                    save_solution,
+                    &params,
+                    &mut incumbent,
+                    &mut best,
+                    &mut lahc_hist,
+                    &mut lahc_phase_written,
+                    phase_idx,
+                    &fresh_routes,
+                    &fresh_ind,
+                );
+            }
         }
 
         carried = if export {
@@ -765,7 +939,17 @@ pub(super) fn solve_reversed_mode(
             merged_ind.load_excess == 0 && merged_ind.tw_violation == 0,
             "Invariant violated: merged master solution should be feasible before global LS"
         );
-        promote_if_improved(save_solution, &mut incumbent, &rebuilt_routes, &merged_ind);
+        promote_lahc(
+            save_solution,
+            &params,
+            &mut incumbent,
+            &mut best,
+            &mut lahc_hist,
+            &mut lahc_phase_written,
+            phase_idx,
+            &rebuilt_routes,
+            &merged_ind,
+        );
         let mut candidate_routes = ls.run_from_routes(&rebuilt_routes, &[], params, &mut rng);
         let mut candidate_ind =
             Individual::new_from_routes(data_arc.as_ref(), &params, candidate_routes.clone());
@@ -794,9 +978,14 @@ pub(super) fn solve_reversed_mode(
             }
         }
 
-        promote_if_improved(
+        promote_lahc(
             save_solution,
+            &params,
             &mut incumbent,
+            &mut best,
+            &mut lahc_hist,
+            &mut lahc_phase_written,
+            phase_idx,
             &candidate_routes,
             &candidate_ind,
         );
@@ -877,5 +1066,5 @@ pub(super) fn solve_reversed_mode(
                 }
     }
 
-    Ok(Some(Solution { routes: incumbent.routes }))
+    Ok(Some(Solution { routes: best.routes }))
 }
