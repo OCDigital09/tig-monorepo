@@ -23,10 +23,18 @@ Four attempts to measure `nfull` 1 vs 4 on 20k, six nonces each:
 
 ## The confound, stated
 
-The same machine also wedged nfull=1's sixth nonce, so "the nfull=4 path is
-unbounded" cannot be cleanly separated from "the device fails under this workload"
-(another challenge's container was running VRPTW jobs on the same GPU for much of
-the session). Both explanations are consistent with the data.
+**Two confounding sources, one of them my own:**
+
+1. **Another challenge's VRPTW containers** ran on the same GPU for much of the session
+   (measured: 2,131 MiB held for 64 consecutive minutes).
+2. **My own first `nfull=4` attempt never exited** — a `hypergraph` container stayed up
+   for over 2 hours, holding the device. Every later attempt ran against it.
+
+So the three failures above were **NOT independent**: they were one wedge, plus attempts
+made while that wedge still held the GPU. "The nfull=4 path is unbounded" therefore
+cannot be separated from "the device was occupied", and neither can be concluded.
+
+**To get a clean answer: clear the stale container, then re-run once on an idle device.**
 
 ## Why the decision does not need the clean measurement
 
